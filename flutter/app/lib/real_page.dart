@@ -38,7 +38,7 @@ class _RealPageState extends State<RealPage> with WidgetsBindingObserver {
   Offset? _lastFocalPoint;
   bool _cameraMain = false;
   bool _autoStartSensors = false;
-  String _appVersion = '0.9.4';
+  String _appVersion = '0.9.5';
   bool _checkingUpdate = false;
   String? _availableUpdateVersion;
   String? _availableApkUrl;
@@ -1383,8 +1383,8 @@ class _RealPageState extends State<RealPage> with WidgetsBindingObserver {
       (-1, 1) => '後退＋右旋回',
       (1, 0) => '前進中',
       (-1, 0) => '後退中',
-      (0, -1) => '左旋回',
-      (0, 1) => '右旋回',
+      (0, -1) => '左ステア（その場）',
+      (0, 1) => '右ステア（その場）',
       _ => connected ? '上下左右・斜めにスライドして操縦（離すと停止）' : '先に ESP32 を接続してください',
     };
     return Row(

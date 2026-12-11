@@ -922,13 +922,26 @@ class RealSession {
       return;
     }
 
-    // 前進中（+ステア同時押し含む）、または左右ボタン単体押し時は駆動パワーを絞らず旋回前進
+    // 左右ボタン単体押し（throttleDir == 0）は前進させず、ステアリングモーターだけに100%電力を集中させる
+    if (_manualThrottleDir == 0) {
+      _activeManualDir = null;
+      await link.sendDriveSteer(0, steerVal);
+      _notify();
+      return;
+    }
+
+    // 前進ボタン押下中（+左右ステア同時押し含む）
     _activeManualDir = _manualSteerDir < 0
         ? 'l'
         : (_manualSteerDir > 0 ? 'r' : 'f');
     final safePwm = _evaluateFrontDrivePwm(pwm);
     if (safePwm == 0) {
-      await link.sendJog('s');
+      // 前方停止中でもステア操作中ならステアだけは切れるように維持する
+      if (steerVal != 0) {
+        await link.sendDriveSteer(0, steerVal);
+      } else {
+        await link.sendJog('s');
+      }
     } else {
       await link.sendDriveSteer(safePwm, steerVal);
     }

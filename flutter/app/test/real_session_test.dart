@@ -198,9 +198,9 @@ void main() {
     await session.setManualAxes(throttleDir: 1, steerDir: 0);
     expect(sentText(), 'c,255,0\n');
 
-    // 左ボタン単体押しでも駆動0待ちや178制限なしで即座にフルパワー旋回
+    // 左ボタン単体押しは前進させず（drive=0）、ステアリングだけに100%電力を集中させる
     await session.jog('l');
-    expect(sentText(), 'c,255,-255\n');
+    expect(sentText(), 'c,0,-255\n');
 
     await session.jog('s');
     expect(sentText(), 's\n');
@@ -208,7 +208,7 @@ void main() {
     session.setInvertSteer(true);
     expect(session.invertSteer, isTrue);
     await session.jog('l');
-    expect(sentText(), 'c,255,255\n');
+    expect(sentText(), 'c,0,255\n');
 
     await session.jog('s');
     expect(sentText(), 's\n');
