@@ -137,8 +137,8 @@ class RealSession {
   Timer? _notifyTimer;
 
   String? _activeManualDir;
-  bool _preSteerReady = false;
-  int _manualHoldEpoch = 0;
+  int _manualThrottleDir = 0;
+  int _manualSteerDir = 0;
 
   RealSession({MappingParams? customParams, RunStorage? customStorage})
     : params = customParams ?? roomParams,
@@ -504,7 +504,6 @@ class RealSession {
       if (shouldStop) {
         if (!frontBrakeActive) {
           frontBrakeActive = true;
-          _manualHoldEpoch++;
           unawaited(link.sendJog('s'));
         }
         status = lostCloseWall || frontMin == null
@@ -854,9 +853,9 @@ class RealSession {
   }
 
   Future<void> emergencyStop() async {
-    _manualHoldEpoch++;
     _activeManualDir = null;
-    _preSteerReady = false;
+    _manualThrottleDir = 0;
+    _manualSteerDir = 0;
     final wasBusy = driver.isBusy;
     await driver.stop();
     status = '停止指令を送りました';
@@ -891,80 +890,70 @@ class RealSession {
       return 0;
     }
     frontBrakeActive = false;
-    if (frontMin < frontSlowDistM) {
-      final ratio =
-          ((frontMin - frontStopDistM) / (frontSlowDistM - frontStopDistM))
-              .clamp(0.0, 1.0);
-      final minPwm = SerialCommandScale.minEffectiveDrivePwm;
-      if (requestedPwm <= minPwm) return requestedPwm;
-      return (minPwm + ratio * (requestedPwm - minPwm))
-          .round()
-          .clamp(minPwm, requestedPwm);
-    }
     return requestedPwm;
   }
 
-  Future<void> jog(String ch) async {
+  /// 前後（throttleDir: -1=後, 0=なし, +1=前）と左右（steerDir: -1=左, 0=中立, +1=右）の
+  /// 2軸独立入力。前進ホールド中に右をチョン押し・離しても前進が途切れない。
+  Future<void> setManualAxes({
+    required int throttleDir,
+    required int steerDir,
+  }) async {
+    _manualThrottleDir = throttleDir.clamp(-1, 1);
+    _manualSteerDir = steerDir.clamp(-1, 1);
     final pwm = currentDrivePwm;
     final leftSteer = invertSteer ? 255 : -255;
     final rightSteer = invertSteer ? -255 : 255;
-    switch (ch) {
-      case 's':
-        _manualHoldEpoch++;
-        _activeManualDir = null;
-        _preSteerReady = false;
-        await link.sendJog('s');
-      case 'f':
-        _manualHoldEpoch++;
-        _activeManualDir = 'f';
-        _preSteerReady = false;
-        final safePwm = _evaluateFrontDrivePwm(pwm);
-        if (safePwm == 0) {
-          await link.sendJog('s');
-        } else {
-          await link.sendDriveSteer(safePwm, 0);
-        }
-      case 'b':
-        _manualHoldEpoch++;
-        _activeManualDir = 'b';
-        _preSteerReady = false;
-        await link.sendDriveSteer(-pwm, 0);
-      case 'l':
-      case 'r':
-        final steer = ch == 'l' ? leftSteer : rightSteer;
-        final turnPwm = _evaluateFrontDrivePwm(pwm.clamp(152, 178));
-        if (turnPwm == 0) {
-          _manualHoldEpoch++;
-          _activeManualDir = ch;
-          _preSteerReady = false;
-          await link.sendJog('s');
-        } else if (_activeManualDir != ch) {
-          final epoch = ++_manualHoldEpoch;
-          _activeManualDir = ch;
-          _preSteerReady = false;
-          // バネ戻し対策: まず停止状態のまま前輪をフルロックへ先当て舵する
-          await link.sendDriveSteer(0, steer);
-          _notify();
-          await Future<void>.delayed(const Duration(milliseconds: 150));
-          if (epoch != _manualHoldEpoch) return;
-          final recheckedPwm = _evaluateFrontDrivePwm(pwm.clamp(152, 178));
-          if (recheckedPwm == 0) {
-            await link.sendJog('s');
-            return;
-          }
-          _preSteerReady = true;
-          await link.sendDriveSteer(recheckedPwm, steer);
-        } else if (_preSteerReady) {
-          await link.sendDriveSteer(turnPwm, steer);
-        }
-      default:
-        await link.sendJog(ch);
+    final steerVal = _manualSteerDir < 0
+        ? leftSteer
+        : (_manualSteerDir > 0 ? rightSteer : 0);
+
+    if (_manualThrottleDir == 0 && _manualSteerDir == 0) {
+      _activeManualDir = null;
+      await link.sendJog('s');
+      _notify();
+      return;
+    }
+
+    if (_manualThrottleDir < 0) {
+      _activeManualDir = 'b';
+      await link.sendDriveSteer(-pwm, steerVal);
+      _notify();
+      return;
+    }
+
+    // 前進中（+ステア同時押し含む）、または左右ボタン単体押し時は駆動パワーを絞らず旋回前進
+    _activeManualDir = _manualSteerDir < 0
+        ? 'l'
+        : (_manualSteerDir > 0 ? 'r' : 'f');
+    final safePwm = _evaluateFrontDrivePwm(pwm);
+    if (safePwm == 0) {
+      await link.sendJog('s');
+    } else {
+      await link.sendDriveSteer(safePwm, steerVal);
     }
     _notify();
   }
 
+  Future<void> jog(String ch) async {
+    switch (ch) {
+      case 's':
+        await setManualAxes(throttleDir: 0, steerDir: 0);
+      case 'f':
+        await setManualAxes(throttleDir: 1, steerDir: 0);
+      case 'b':
+        await setManualAxes(throttleDir: -1, steerDir: 0);
+      case 'l':
+        await setManualAxes(throttleDir: 0, steerDir: -1);
+      case 'r':
+        await setManualAxes(throttleDir: 0, steerDir: 1);
+      default:
+        await link.sendJog(ch);
+        _notify();
+    }
+  }
+
   void dispose() {
-    _manualHoldEpoch++;
     _watchdog?.cancel();
     unawaited(KeepAwake.setEnabled(false));
     _notifyTimer?.cancel();

@@ -184,8 +184,10 @@ class MethodChannelEsp32Link implements Esp32Link {
 
   @override
   Future<bool> sendJog(String ch) async {
-    final ok = await send(ch);
-    if (ch == 's') {
+    final trimmed = ch.trim();
+    final payload = ch.endsWith('\n') ? ch : '$trimmed\n';
+    final ok = await send(payload);
+    if (trimmed == 's') {
       onCommandSent?.call(0, 0);
     }
     return ok;

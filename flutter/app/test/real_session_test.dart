@@ -98,7 +98,7 @@ void main() {
       serialCalls.any(
         (c) =>
             c.method == 'send' &&
-            (c.arguments as Map<dynamic, dynamic>)['text'] == 's',
+            (c.arguments as Map<dynamic, dynamic>)['text'] == 's\n',
       ),
       isTrue,
     );
@@ -170,7 +170,7 @@ void main() {
     floorSession.dispose();
   });
 
-  test('速度スライダー・先当て舵・旋回PWM上限・操舵反転がジョグ指令に反映される', () async {
+  test('速度スライダー・2軸同時押し（前進＋右）・操舵反転・改行付き停止が反映される', () async {
     final session = RealSession();
     List<String> sentList() => serialCalls
         .where((c) => c.method == 'send')
@@ -192,24 +192,26 @@ void main() {
     await session.jog('f');
     expect(sentText(), 'c,255,0\n');
 
-    // 左旋回はまず駆動0で先当て舵 (-255) し、その後 turnPwm 上限 178 で曲がる
-    final beforeLeft = sentList().length;
+    // 前進ホールド中に右を同時押ししても失速せずフルパワー旋回し、右を離せば前進継続
+    await session.setManualAxes(throttleDir: 1, steerDir: 1);
+    expect(sentText(), 'c,255,255\n');
+    await session.setManualAxes(throttleDir: 1, steerDir: 0);
+    expect(sentText(), 'c,255,0\n');
+
+    // 左ボタン単体押しでも駆動0待ちや178制限なしで即座にフルパワー旋回
     await session.jog('l');
-    final leftSeq = sentList().sublist(beforeLeft);
-    expect(leftSeq, ['c,0,-255\n', 'c,178,-255\n']);
+    expect(sentText(), 'c,255,-255\n');
 
     await session.jog('s');
-    expect(sentText(), 's');
+    expect(sentText(), 's\n');
 
     session.setInvertSteer(true);
     expect(session.invertSteer, isTrue);
-    final beforeInv = sentList().length;
     await session.jog('l');
-    final invSeq = sentList().sublist(beforeInv);
-    expect(invSeq, ['c,0,255\n', 'c,178,255\n']);
+    expect(sentText(), 'c,255,255\n');
 
     await session.jog('s');
-    expect(sentText(), 's');
+    expect(sentText(), 's\n');
 
     session.dispose();
   });
@@ -316,7 +318,7 @@ void main() {
     session.dispose();
   });
 
-  test('前方安全ブレーキ: 90cm以内で減速、50cm未満で停止し後退は許可、65cm以上で再開', () async {
+  test('前方安全ブレーキ: 手前減速はせず通常速度を維持し、50cm未満で一旦停止・後退は許可・65cm以上で再開', () async {
     final session = RealSession();
     session.setSpeedNorm(1.0); // PWM 255
     expect(session.frontBrakeEnabled, isTrue);
@@ -330,26 +332,22 @@ void main() {
       return Scan(Pose(3.0, 2.5, math.pi / 2), ranges);
     }
 
-    // 1. 0.70m（減速帯 0.50..0.90m）: フル 255 より減速した値で前進
+    // 1. 0.70m（50cm以上）: 手前減速なしで設定速度 255 のまま前進
     session.recordScanForTest(scanAt(0.70));
     await session.jog('f');
     expect(session.frontBrakeActive, isFalse);
-    final slowCmd = serialCalls.last.arguments['text'] as String;
-    expect(slowCmd.startsWith('c,'), isTrue);
-    final slowPwm = int.parse(slowCmd.split(',')[1]);
-    expect(slowPwm, greaterThanOrEqualTo(SerialCommandScale.minEffectiveDrivePwm));
-    expect(slowPwm, lessThan(255));
+    expect(serialCalls.last.arguments['text'], 'c,255,0\n');
 
-    // 2. 0.40m（50cm未満）: 強制停止 's' が送られ、frontBrakeActive = true
+    // 2. 0.40m（50cm未満）: 強制停止 's\n' が送られ、frontBrakeActive = true
     session.recordScanForTest(scanAt(0.40));
     expect(session.frontBrakeActive, isTrue);
-    expect(serialCalls.last.arguments['text'], 's');
+    expect(serialCalls.last.arguments['text'], 's\n');
 
     // 3. 0.58m（ヒステリシス帯 0.50..0.65m）: まだ前進は禁止だが後退 'b' は許可
     session.recordScanForTest(scanAt(0.58));
     await session.jog('f');
     expect(session.frontBrakeActive, isTrue);
-    expect(serialCalls.last.arguments['text'], 's');
+    expect(serialCalls.last.arguments['text'], 's\n');
 
     await session.jog('b');
     expect(serialCalls.last.arguments['text'], 'c,-255,0\n');
@@ -358,7 +356,7 @@ void main() {
     session.recordScanForTest(scanAt(0.70));
     await session.jog('f');
     expect(session.frontBrakeActive, isFalse);
-    expect((serialCalls.last.arguments['text'] as String).startsWith('c,'), isTrue);
+    expect(serialCalls.last.arguments['text'], 'c,255,0\n');
 
     session.dispose();
   });
@@ -383,7 +381,7 @@ void main() {
     session.recordScanForTest(scanAt(null));
     await session.jog('f');
     expect(session.frontBrakeActive, isTrue);
-    expect(serialCalls.last.arguments['text'], 's');
+    expect(serialCalls.last.arguments['text'], 's\n');
 
     session.dispose();
   });

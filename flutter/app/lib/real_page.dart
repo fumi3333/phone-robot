@@ -38,7 +38,7 @@ class _RealPageState extends State<RealPage> with WidgetsBindingObserver {
   Offset? _lastFocalPoint;
   bool _cameraMain = false;
   bool _autoStartSensors = false;
-  String _appVersion = '0.9.0';
+  String _appVersion = '0.9.4';
   bool _checkingUpdate = false;
   String? _availableUpdateVersion;
   String? _availableApkUrl;
@@ -51,6 +51,14 @@ class _RealPageState extends State<RealPage> with WidgetsBindingObserver {
   StreamSubscription<void>? _sub;
   Timer? _jogTimer;
   String? _activeFlickDir;
+  int _flickThrottle = 0;
+  int _flickSteer = 0;
+  final Map<String, Set<int>> _heldPointers = {
+    'f': <int>{},
+    'b': <int>{},
+    'l': <int>{},
+    'r': <int>{},
+  };
   Offset _flickOffset = Offset.zero;
 
   @override
@@ -285,25 +293,77 @@ class _RealPageState extends State<RealPage> with WidgetsBindingObserver {
     }
   }
 
-  void _startJog(String ch) {
-    if (ch != 's' && _activeFlickDir == ch && _jogTimer != null) return;
-    _jogTimer?.cancel();
-    _activeFlickDir = ch == 's' ? null : ch;
-    unawaited(_session.jog(ch));
-    if (ch == 's') return;
-    _jogTimer = Timer.periodic(
+  int get _currentThrottleDir {
+    if (_flickThrottle != 0) return _flickThrottle;
+    if (_heldPointers['f']!.isNotEmpty) return 1;
+    if (_heldPointers['b']!.isNotEmpty) return -1;
+    return 0;
+  }
+
+  int get _currentSteerDir {
+    if (_flickSteer != 0) return _flickSteer;
+    if (_heldPointers['r']!.isNotEmpty) return 1;
+    if (_heldPointers['l']!.isNotEmpty) return -1;
+    return 0;
+  }
+
+  void _syncManualAxes() {
+    final th = _currentThrottleDir;
+    final st = _currentSteerDir;
+    if (th == 0 && st == 0) {
+      _jogTimer?.cancel();
+      _jogTimer = null;
+      _activeFlickDir = null;
+      unawaited(_session.setManualAxes(throttleDir: 0, steerDir: 0));
+      if (mounted) setState(() {});
+      return;
+    }
+    _activeFlickDir = st < 0 ? 'l' : (st > 0 ? 'r' : (th < 0 ? 'b' : 'f'));
+    unawaited(_session.setManualAxes(throttleDir: th, steerDir: st));
+    _jogTimer ??= Timer.periodic(
       const Duration(milliseconds: 100),
-      (_) => unawaited(_session.jog(ch)),
+      (_) => unawaited(
+        _session.setManualAxes(
+          throttleDir: _currentThrottleDir,
+          steerDir: _currentSteerDir,
+        ),
+      ),
     );
+    if (mounted) setState(() {});
+  }
+
+  void _onPadPointerDown(String ch, int pointer) {
+    if (ch == 's') {
+      _stopJog(sendStop: true);
+      return;
+    }
+    _heldPointers[ch]?.add(pointer);
+    _syncManualAxes();
+  }
+
+  void _onPadPointerUp(String ch, int pointer) {
+    if (ch == 's') return;
+    _heldPointers[ch]?.remove(pointer);
+    _syncManualAxes();
   }
 
   void _stopJog({bool sendStop = true}) {
-    final hadTimer = _jogTimer != null || _activeFlickDir != null;
+    final hadActive =
+        _jogTimer != null ||
+        _activeFlickDir != null ||
+        _flickThrottle != 0 ||
+        _flickSteer != 0 ||
+        _heldPointers.values.any((s) => s.isNotEmpty);
     _jogTimer?.cancel();
     _jogTimer = null;
     _activeFlickDir = null;
-    if (sendStop && hadTimer) {
-      unawaited(_session.jog('s'));
+    _flickThrottle = 0;
+    _flickSteer = 0;
+    for (final s in _heldPointers.values) {
+      s.clear();
+    }
+    if (sendStop && hadActive) {
+      unawaited(_session.setManualAxes(throttleDir: 0, steerDir: 0));
     }
   }
 
@@ -1194,10 +1254,21 @@ class _RealPageState extends State<RealPage> with WidgetsBindingObserver {
 
   Widget _jogButton(String label, String ch, {Color? bgColor, Color? fgColor}) {
     final connected = _session.linkState == Esp32LinkState.connected;
+    final isHeld = _heldPointers[ch]?.isNotEmpty ?? false;
+    final effectiveBg = isHeld
+        ? const Color(0xFF111827)
+        : (bgColor ?? Colors.white);
+    final effectiveFg = isHeld
+        ? Colors.white
+        : (fgColor ?? const Color(0xFF111827));
     final buttonStyle = OutlinedButton.styleFrom(
-      backgroundColor: bgColor ?? Colors.white,
-      foregroundColor: fgColor ?? const Color(0xFF111827),
-      side: BorderSide(color: bgColor ?? const Color(0xFFD1D5DB)),
+      backgroundColor: effectiveBg,
+      foregroundColor: effectiveFg,
+      side: BorderSide(
+        color: isHeld
+            ? const Color(0xFF111827)
+            : (bgColor ?? const Color(0xFFD1D5DB)),
+      ),
       padding: const EdgeInsets.symmetric(vertical: 10),
       minimumSize: const Size(0, 44),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -1210,11 +1281,11 @@ class _RealPageState extends State<RealPage> with WidgetsBindingObserver {
         child: Text(label),
       );
     }
-    return GestureDetector(
+    return Listener(
       behavior: HitTestBehavior.opaque,
-      onTapDown: (_) => _startJog(ch),
-      onTapUp: (_) => _stopJog(sendStop: ch != 's'),
-      onTapCancel: () => _stopJog(sendStop: ch != 's'),
+      onPointerDown: (e) => _onPadPointerDown(ch, e.pointer),
+      onPointerUp: (e) => _onPadPointerUp(ch, e.pointer),
+      onPointerCancel: (e) => _onPadPointerUp(ch, e.pointer),
       child: IgnorePointer(
         child: OutlinedButton(
           onPressed: () {},
@@ -1275,32 +1346,46 @@ class _RealPageState extends State<RealPage> with WidgetsBindingObserver {
     final dist = raw.distance;
     final clamped = dist > maxR ? raw * (maxR / dist) : raw;
 
-    String? nextDir;
-    if (dist >= 20) {
-      if (raw.dy.abs() >= raw.dx.abs()) {
-        nextDir = raw.dy < 0 ? 'f' : 'b';
-      } else {
-        nextDir = raw.dx < 0 ? 'l' : 'r';
+    var nextTh = 0;
+    var nextSt = 0;
+    if (dist >= 18) {
+      if (raw.dy <= -16) {
+        nextTh = 1;
+      } else if (raw.dy >= 16) {
+        nextTh = -1;
+      }
+      if (raw.dx <= -18) {
+        nextSt = -1;
+      } else if (raw.dx >= 18) {
+        nextSt = 1;
       }
     }
     setState(() => _flickOffset = clamped);
-    if (nextDir == null) {
-      if (_activeFlickDir != null) {
-        _stopJog(sendStop: true);
+    if (nextTh == 0 && nextSt == 0) {
+      if (_flickThrottle != 0 || _flickSteer != 0) {
+        _flickThrottle = 0;
+        _flickSteer = 0;
+        _syncManualAxes();
       }
-    } else if (_activeFlickDir != nextDir) {
-      _startJog(nextDir);
+    } else if (_flickThrottle != nextTh || _flickSteer != nextSt) {
+      _flickThrottle = nextTh;
+      _flickSteer = nextSt;
+      _syncManualAxes();
     }
   }
 
   Widget _buildFlickPad() {
     final connected = _session.linkState == Esp32LinkState.connected;
-    final dirLabel = switch (_activeFlickDir) {
-      'f' => '前進中',
-      'b' => '後退中',
-      'l' => '左旋回（先当て舵）',
-      'r' => '右旋回（先当て舵）',
-      _ => connected ? '上下左右にスライドして操縦（離すと停止）' : '先に ESP32 を接続してください',
+    final dirLabel = switch ((_currentThrottleDir, _currentSteerDir)) {
+      (1, -1) => '前進＋左旋回',
+      (1, 1) => '前進＋右旋回',
+      (-1, -1) => '後退＋左旋回',
+      (-1, 1) => '後退＋右旋回',
+      (1, 0) => '前進中',
+      (-1, 0) => '後退中',
+      (0, -1) => '左旋回',
+      (0, 1) => '右旋回',
+      _ => connected ? '上下左右・斜めにスライドして操縦（離すと停止）' : '先に ESP32 を接続してください',
     };
     return Row(
       children: [

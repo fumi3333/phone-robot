@@ -1011,10 +1011,7 @@ class RealDriver {
         final err = _normAngle(targetHeading - pose.heading);
         final steer = _computePulseSteer(err);
         final frontClear = centerMin ?? targetDist;
-        var drive = frontClear < 0.65
-            ? math.min(cruiseDrive, 0.40)
-            : cruiseDrive;
-        if (steer.abs() > 0.5) drive = math.min(drive, 0.38);
+        final drive = cruiseDrive;
 
         if (!await _sendNorm(drive, steer)) {
           lastStopReason = 'link-lost';
