@@ -192,23 +192,23 @@ void main() {
     await session.jog('f');
     expect(sentText(), 'c,255,0\n');
 
-    // 前進ホールド中に右を同時押ししても失速せずフルパワー旋回し、右を離せば前進継続
+    // 前進ホールド中に右を同時押ししても失速せずフルパワー旋回し、右を離せば前進継続（invertSteer=true のため右は -255）
     await session.setManualAxes(throttleDir: 1, steerDir: 1);
-    expect(sentText(), 'c,255,255\n');
+    expect(sentText(), 'c,255,-255\n');
     await session.setManualAxes(throttleDir: 1, steerDir: 0);
     expect(sentText(), 'c,255,0\n');
 
-    // 左ボタン単体押しは前進させず（drive=0）、ステアリングだけに100%電力を集中させる
+    // 左ボタン単体押しは前進させず（drive=0）、ステアリングだけに100%電力を集中させる（実車デフォルト invertSteer=true）
     await session.jog('l');
-    expect(sentText(), 'c,0,-255\n');
+    expect(sentText(), 'c,0,255\n');
 
     await session.jog('s');
     expect(sentText(), 's\n');
 
-    session.setInvertSteer(true);
-    expect(session.invertSteer, isTrue);
+    session.setInvertSteer(false);
+    expect(session.invertSteer, isFalse);
     await session.jog('l');
-    expect(sentText(), 'c,0,255\n');
+    expect(sentText(), 'c,0,-255\n');
 
     await session.jog('s');
     expect(sentText(), 's\n');

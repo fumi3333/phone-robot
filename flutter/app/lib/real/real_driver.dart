@@ -133,8 +133,8 @@ class RealDriver {
   /// rotateTo で前方接近時に切り返し（K-turn）を行うか。
   bool enableKTurn = true;
 
-  /// ステアリング出力の左右極性を反転するか（実車モーター配線合わせ用）。
-  bool invertSteer = false;
+  /// ステアリング出力の左右極性を反転するか（実車モーター配線合わせ用、デフォルト true）。
+  bool invertSteer = true;
 
   bool _aborted = false;
   bool _busy = false;

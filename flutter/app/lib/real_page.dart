@@ -38,7 +38,7 @@ class _RealPageState extends State<RealPage> with WidgetsBindingObserver {
   Offset? _lastFocalPoint;
   bool _cameraMain = false;
   bool _autoStartSensors = false;
-  String _appVersion = '0.9.5';
+  String _appVersion = '0.9.6';
   bool _checkingUpdate = false;
   String? _availableUpdateVersion;
   String? _availableApkUrl;

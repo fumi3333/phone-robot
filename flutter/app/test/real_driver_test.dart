@@ -345,7 +345,7 @@ void main() {
       final drives = cmds
           .map((c) => int.parse(c.split(',')[1].trim()))
           .toList();
-      expect(steers.every((s) => s == 255), isTrue);
+      expect(steers.every((s) => s == -255), isTrue);
       expect(
         drives.every(
           (d) =>
@@ -390,7 +390,7 @@ void main() {
         final parts = c.trim().split(',');
         final drv = int.parse(parts[1]);
         final str = int.parse(parts[2]);
-        return drv <= -SerialCommandScale.minEffectiveDrivePwm && str == -255;
+        return drv <= -SerialCommandScale.minEffectiveDrivePwm && str == 255;
       });
       expect(hasReverseKTurn, isTrue);
     } finally {
@@ -441,7 +441,7 @@ void main() {
       final hasLeftTurn = forwardCmds.any((c) {
         final parts = c.trim().split(',');
         return int.parse(parts[1]) >= SerialCommandScale.minEffectiveDrivePwm &&
-            int.parse(parts[2]) > 0;
+            int.parse(parts[2]) < 0;
       });
       expect(hasLeftTurn, isTrue);
 
