@@ -11,11 +11,12 @@
 #include <Arduino.h>
 #include <string.h>
 
-// --- ピン配置 (ESP32-WROOM-32 安全ピン) ---
-const int PIN_DRIVE_IN1 = 18; // 走行 前進 (ドライバ IN3 に接続)
-const int PIN_DRIVE_IN2 = 19; // 走行 後退 (ドライバ IN4 に接続)
-const int PIN_STEER_IN3 = 16; // 操舵 左折 (ドライバ IN1 に接続)
-const int PIN_STEER_IN4 = 17; // 操舵 右折 (ドライバ IN2 に接続)
+// --- ピン配置 (2026-12-22 実機配線に一致させた配置 / アプリ invertSteer=true 基準) ---
+// 前(+drive)で右(GPIO18)・左(+255)で前(GPIO17)だった実測に合わせて入れ替え済み
+const int PIN_DRIVE_IN1 = 17; // 走行 前進
+const int PIN_DRIVE_IN2 = 16; // 走行 後退
+const int PIN_STEER_IN3 = 18; // 操舵 steer<0 (右折)
+const int PIN_STEER_IN4 = 19; // 操舵 steer>0 (左折)
 
 // --- PWM 設定 (走行用 LEDC) ---
 const int PWM_FREQ = 1000;    // 1kHz
@@ -23,8 +24,8 @@ const int PWM_RES  = 8;       // 8bit (0 - 255)
 const int CH_DRIVE1 = 0;
 const int CH_DRIVE2 = 1;
 
-// 室内走行用 スピード上限 (最大255フルパワー)
-const int MAX_DRIVE_PWM = 255;
+// 室内走行用 スピード上限 (前後進は下げて140、左右はdigitalWrite 100%固定)
+const int MAX_DRIVE_PWM = 140;
 
 // 通信途絶監視タイマー
 unsigned long lastCmdTime = 0;
@@ -121,6 +122,7 @@ void handleLine(const char* line) {
     case 'l': setDrive(0); setSteer(-255); break;
     case 'r': setDrive(0); setSteer(255); break;
     case 's': emergencyStop(); break;
+    case 'p': Serial.println("PONG"); break;
   }
 }
 
