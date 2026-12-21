@@ -24,8 +24,8 @@ const int PWM_RES  = 8;       // 8bit (0 - 255)
 const int CH_DRIVE1 = 0;
 const int CH_DRIVE2 = 1;
 
-// 室内走行用 スピード上限 (前後進は下げて140、左右はdigitalWrite 100%固定)
-const int MAX_DRIVE_PWM = 140;
+// 室内走行用 スピード上限 (常時30%程度 = 76/255、左右はdigitalWrite 100%固定)
+const int MAX_DRIVE_PWM = 76;
 
 // 通信途絶監視タイマー
 unsigned long lastCmdTime = 0;

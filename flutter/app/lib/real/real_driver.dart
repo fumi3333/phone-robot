@@ -260,6 +260,8 @@ class RealDriver {
   /// ポーズが信じられない状態（トラッキング喪失・鮮度切れ）のスキャンは
   /// 位置がずれている疑いがあるため登録しない（R1）。
   Future<void> captureScan() async {
+    // 計測中は車体を動かさない（停止指令を送ってからスキャン到着を待つ）
+    await link.sendJog('s');
     final before = feed.seq;
     final sw = Stopwatch()..start();
     while (feed.seq == before && sw.elapsed < const Duration(seconds: 2)) {
