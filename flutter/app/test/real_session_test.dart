@@ -279,7 +279,7 @@ void main() {
     final csv = files['driving_log_$runId.csv'] as String;
     expect(csv, contains('timestamp_ms,elapsed_ms,event,mode,drive_pwm'));
     expect(csv, contains(',scan,manual,'));
-    expect(csv, contains(',cmd,manual,163,0,'));
+    expect(csv, contains(',cmd,manual,91,0,'));
     expect(csv, contains(',cmd,manual,0,0,'));
 
     final effectsCsv = files['command_effects_$runId.csv'] as String;
