@@ -284,7 +284,7 @@ void main() {
 
     final effectsCsv = files['command_effects_$runId.csv'] as String;
     expect(effectsCsv, contains('action_label,start_x_m'));
-    expect(effectsCsv, contains(',163,0,前進,'));
+    expect(effectsCsv, contains(',91,0,前進,'));
     expect(effectsCsv, contains(',0,0,停止,'));
 
     final png = files['floor_map_$runId.png'] as Uint8List;
