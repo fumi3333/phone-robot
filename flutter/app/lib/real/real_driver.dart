@@ -109,7 +109,7 @@ class RealDriver {
   double proximityStopM = 0.22;
 
   /// 通常走行の drive 正規化値（0..1）。
-  double cruiseDrive = 0.6;
+  double cruiseDrive = 0.30;
 
   /// ポーズの鮮度ゲート: これより古いポーズでは進まない（R1）。
   Duration poseMaxAge = const Duration(milliseconds: 500);

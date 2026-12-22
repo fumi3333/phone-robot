@@ -183,9 +183,9 @@ void main() {
 
     session.setSpeedNorm(0.20);
     expect(session.speedNorm, closeTo(0.20, 1e-6));
-    expect(session.currentDrivePwm, 163);
+    expect(session.currentDrivePwm, 91);
     await session.jog('f');
-    expect(sentText(), 'c,163,0\n');
+    expect(sentText(), 'c,91,0\n');
 
     session.setSpeedNorm(1.0);
     expect(session.currentDrivePwm, 255);

@@ -305,13 +305,13 @@ void main() {
     expect(link.driveCommandCount, 0);
   });
 
-  test('PWM スケール: maxValue=255 かつ driveOf はデッドゾーン 140..255 に写像する', () {
+  test('PWM スケール: maxValue=255 かつ driveOf は 50..255 に写像する', () {
     expect(SerialCommandScale.maxValue, 255);
     expect(SerialCommandScale.of(1.0), 255);
     expect(SerialCommandScale.of(-1.0), -255);
     expect(SerialCommandScale.driveOf(0.0), 0);
-    expect(SerialCommandScale.driveOf(0.01), greaterThanOrEqualTo(140));
-    expect(SerialCommandScale.driveOf(-0.01), lessThanOrEqualTo(-140));
+    expect(SerialCommandScale.driveOf(0.01), greaterThanOrEqualTo(50));
+    expect(SerialCommandScale.driveOf(-0.01), lessThanOrEqualTo(-50));
     expect(SerialCommandScale.driveOf(1.0), 255);
     expect(SerialCommandScale.driveOf(-1.0), -255);
   });

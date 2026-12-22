@@ -81,7 +81,7 @@ abstract class Esp32Link {
 /// 超える [minEffectiveDrivePwm..maxValue] へ [driveOf] でマッピングする。
 class SerialCommandScale {
   static const int maxValue = 255;
-  static const int minEffectiveDrivePwm = 140;
+  static const int minEffectiveDrivePwm = 50;
 
   static int of(double normalized) {
     final v = (normalized.clamp(-1.0, 1.0) * maxValue).round();

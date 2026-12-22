@@ -11,10 +11,9 @@
 #include <Arduino.h>
 #include <string.h>
 
-// --- ピン配置 (2026-12-22 実機配線に一致させた配置 / アプリ invertSteer=true 基準) ---
-// 前(+drive)で右(GPIO18)・左(+255)で前(GPIO17)だった実測に合わせて入れ替え済み
-const int PIN_DRIVE_IN1 = 17; // 走行 前進
-const int PIN_DRIVE_IN2 = 16; // 走行 後退
+// --- ピン配置 (2026-12-22 実機配線確定 / アプリ invertSteer=true 基準) ---
+const int PIN_DRIVE_IN1 = 16; // 走行 前進
+const int PIN_DRIVE_IN2 = 17; // 走行 後退
 const int PIN_STEER_IN3 = 18; // 操舵 steer<0 (右折)
 const int PIN_STEER_IN4 = 19; // 操舵 steer>0 (左折)
 
@@ -24,8 +23,9 @@ const int PWM_RES  = 8;       // 8bit (0 - 255)
 const int CH_DRIVE1 = 0;
 const int CH_DRIVE2 = 1;
 
-// 室内走行用 スピード上限 (常時30%程度 = 76/255、左右はdigitalWrite 100%固定)
-const int MAX_DRIVE_PWM = 76;
+// 走行スピード上限は 255（アプリ側の速度スライダーで 50..255 を自由調節）
+// 左右ステアリングは digitalWrite で常に 100% 固定
+const int MAX_DRIVE_PWM = 255;
 
 // 通信途絶監視タイマー
 unsigned long lastCmdTime = 0;
