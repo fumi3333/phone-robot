@@ -839,6 +839,7 @@ class RealDriver {
   Future<void> cruiseVfh({
     void Function(Float32List snapshot, Cell robot)? onFrame,
     Duration maxDuration = const Duration(minutes: 10),
+    bool enableEscapeReverse = true,
   }) async {
     if (_busy) throw StateError('既に動作中です');
     _busy = true;
@@ -848,6 +849,7 @@ class RealDriver {
     final offsets = rayOffsets(p);
     final sw = Stopwatch()..start();
     var ticks = 0;
+    var blockedTicks = 0;
     double? frontierBearing;
 
     try {
@@ -902,19 +904,58 @@ class RealDriver {
         final frontBlocked =
             _proximityBlocked || (centerMin != null && centerMin <= 0.42);
 
+        // 左右セクタの壁距離（2番目最小値でノイズ除外）
+        final sideCount = math.max(1, nRays ~/ 3);
+        double sectorDist(int from, int to) {
+          final vals = <double>[];
+          for (var i = from; i < to; i++) {
+            final r = scan.ranges[i];
+            if (r.isFinite && r > 0) vals.add(r.clamp(0.05, p.maxRange));
+          }
+          if (vals.isEmpty) return 2.2;
+          vals.sort();
+          return vals.length >= 2 ? vals[1] : vals[0];
+        }
+        final rightDist = sectorDist(0, sideCount);
+        final leftDist = sectorDist(nRays - sideCount, nRays);
+
         if (frontBlocked) {
+          blockedTicks++;
           hudTargetHeading = null;
           hudTargetDistM = centerMin ?? proximityStopM;
           _status(
-            '前方停止（${(centerMin ?? proximityStopM).toStringAsFixed(2)} m）',
+            '前方停止（${(centerMin ?? proximityStopM).toStringAsFixed(2)} m）'
+            ' 左${leftDist.toStringAsFixed(1)} 右${rightDist.toStringAsFixed(1)}',
           );
           await link.sendJog('s');
-          await Future<void>.delayed(const Duration(milliseconds: 100));
+
+          // 壁の前で停止が続いたら、広い側へ頭を向けるように逆ステア後退で切り返す
+          if (enableEscapeReverse && blockedTicks >= 4) {
+            final escapeToLeft = leftDist >= rightDist;
+            final reverseSteer = escapeToLeft ? -1.0 : 1.0; // 左を向くには右ステアで後退
+            final dirLabel = escapeToLeft ? '左' : '右';
+            _status(
+              '壁回避切り返し: ${dirLabel}へ頭を向けます（バック中）',
+            );
+            final revDrive = -math.max(cruiseDrive, 0.35);
+            for (var k = 0; k < 8; k++) {
+              if (_aborted || _checkLink() != null) break;
+              await _sendNorm(revDrive, reverseSteer);
+              await Future<void>.delayed(const Duration(milliseconds: 100));
+            }
+            await link.sendJog('s');
+            blockedTicks = 0;
+            await Future<void>.delayed(const Duration(milliseconds: 250));
+          } else {
+            await Future<void>.delayed(const Duration(milliseconds: 100));
+          }
+
           if (_aborted) break;
           applyScanIfMoved();
           onFrame?.call(Float32List.fromList(grid.logOdds), currentCell);
           continue;
         }
+        blockedTicks = 0;
 
         // 1 秒ごとに 0.4 m 以上先の最寄りフロンティア方位を更新（既知エリアの往復回避）
         if (ticks % 10 == 0) {
@@ -1011,29 +1052,14 @@ class RealDriver {
         hudTargetHeading = targetHeading;
         hudTargetDistM = targetDist;
 
-        // 左右セクタの壁距離を比べ、片側の壁が近い(0.70m未満)なら反対側へ強制フルステアで回避する
-        final sideCount = math.max(1, nRays ~/ 3);
-        double sectorDist(int from, int to) {
-          final vals = <double>[];
-          for (var i = from; i < to; i++) {
-            final r = scan.ranges[i];
-            if (r.isFinite && r > 0) vals.add(r.clamp(0.05, p.maxRange));
-          }
-          if (vals.isEmpty) return 2.2;
-          vals.sort();
-          return vals.length >= 2 ? vals[1] : vals[0];
-        }
-        final rightDist = sectorDist(0, sideCount);
-        final leftDist = sectorDist(nRays - sideCount, nRays);
-
         final err = _normAngle(targetHeading - pose.heading);
         double steer = _computePulseSteer(err);
         String avoidNote = '';
-        if (rightDist < 0.70 && leftDist > rightDist + 0.15) {
-          steer = 1.0; // 右に壁 → 左フルステアで回避
+        if (rightDist < 0.85 && leftDist > rightDist + 0.12) {
+          steer = 1.0; // 右に壁 → 左フルステアで壁に沿って回避
           avoidNote = ' [右壁回避→左]';
-        } else if (leftDist < 0.70 && rightDist > leftDist + 0.15) {
-          steer = -1.0; // 左に壁 → 右フルステアで回避
+        } else if (leftDist < 0.85 && rightDist > leftDist + 0.12) {
+          steer = -1.0; // 左に壁 → 右フルステアで壁に沿って回避
           avoidNote = ' [左壁回避→右]';
         }
 

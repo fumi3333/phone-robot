@@ -432,6 +432,7 @@ void main() {
     try {
       final cruiseFuture = driver.cruiseVfh(
         maxDuration: const Duration(seconds: 5),
+        enableEscapeReverse: false,
       );
       await Future<void>.delayed(const Duration(milliseconds: 450));
 
@@ -466,6 +467,51 @@ void main() {
         return int.parse(parts[1]) < 0;
       });
       expect(hasReverse, isFalse);
+    } finally {
+      t.cancel();
+    }
+  });
+
+  test('cruiseVfh: 壁で停止後に広い側へ頭を向ける逆ステア後退で切り返す', () async {
+    final link = FakeLink();
+    final poseFeed = PoseFeed()..setTrackingState('TRACKING');
+    final feed = ScanFeed();
+    final grid = OccupancyGrid(params);
+    final driver = makeDriver(
+      link: link,
+      poseFeed: poseFeed,
+      feed: feed,
+      grid: grid,
+    );
+    // 左側(i>=14)は 2.5m 開き、正面(7..13)は 0.25m、右側(i<7)は 0.35m で壁
+    final blockedRanges = Float32List.fromList(
+      List.generate(21, (i) {
+        if (i >= 14) return 2.5;
+        if (i >= 7) return 0.25;
+        return 0.35;
+      }),
+    );
+    final initPose = Pose(3.0, 2.5, math.pi / 2);
+    poseFeed.addPose(initPose);
+    feed.add(Scan(initPose, blockedRanges));
+    final t = Timer.periodic(const Duration(milliseconds: 40), (_) {
+      poseFeed.addPose(initPose);
+      feed.add(Scan(initPose, blockedRanges));
+    });
+    try {
+      final cruiseFuture = driver.cruiseVfh(
+        maxDuration: const Duration(seconds: 4),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 1200));
+      await driver.stop();
+      await cruiseFuture;
+
+      // 左へ頭を向けるため、右ステア(-255)＋後退(drive < 0)が出力されること
+      final hasEscape = link.sent.where((s) => s.startsWith('c,')).any((c) {
+        final parts = c.trim().split(',');
+        return int.parse(parts[1]) < 0 && int.parse(parts[2]) == -255;
+      });
+      expect(hasEscape, isTrue);
     } finally {
       t.cancel();
     }
