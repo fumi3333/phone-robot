@@ -1678,10 +1678,7 @@ class _RealPageState extends State<RealPage> with WidgetsBindingObserver {
             ],
           ),
           const SizedBox(height: 4),
-          Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          Row(
             children: [
               FilterChip(
                 key: const Key('front_brake_chip'),
@@ -1695,12 +1692,27 @@ class _RealPageState extends State<RealPage> with WidgetsBindingObserver {
                   style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
                 ),
               ),
+              if (_session.frontBrakeActive) ...[
+                const SizedBox(width: 6),
+                const Flexible(
+                  child: Text(
+                    '壁の手前で停止中（後退可）',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFFDC2626),
+                    ),
+                  ),
+                ),
+              ],
+              const Spacer(),
               OutlinedButton(
                 key: const Key('auto_drive_btn'),
                 style: OutlinedButton.styleFrom(
                   visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  minimumSize: const Size(0, 32),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  minimumSize: const Size(0, 40),
                   backgroundColor: _session.busy
                       ? const Color(0xFFDC2626)
                       : const Color(0xFF111827),
@@ -1725,18 +1737,9 @@ class _RealPageState extends State<RealPage> with WidgetsBindingObserver {
                 },
                 child: Text(
                   _session.busy ? '自動停止' : '自動運転',
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                 ),
               ),
-              if (_session.frontBrakeActive)
-                const Text(
-                  '壁の手前で停止中（後退可）',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFFDC2626),
-                  ),
-                ),
             ],
           ),
           const SizedBox(height: 4),
