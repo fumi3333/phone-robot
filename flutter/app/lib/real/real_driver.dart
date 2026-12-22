@@ -1010,8 +1010,32 @@ class RealDriver {
         hudTargetHeading = targetHeading;
         hudTargetDistM = targetDist;
 
+        // 左右セクタの壁距離を比べ、片側の壁が近い(0.70m未満)なら反対側へ強制フルステアで回避する
+        final sideCount = math.max(1, nRays ~/ 3);
+        double sectorDist(int from, int to) {
+          final vals = <double>[];
+          for (var i = from; i < to; i++) {
+            final r = scan.ranges[i];
+            if (r.isFinite && r > 0) vals.add(r.clamp(0.05, p.maxRange));
+          }
+          if (vals.isEmpty) return 2.2;
+          vals.sort();
+          return vals.length >= 2 ? vals[1] : vals[0];
+        }
+        final rightDist = sectorDist(0, sideCount);
+        final leftDist = sectorDist(nRays - sideCount, nRays);
+
         final err = _normAngle(targetHeading - pose.heading);
-        final steer = _computePulseSteer(err);
+        double steer = _computePulseSteer(err);
+        String avoidNote = '';
+        if (rightDist < 0.70 && leftDist > rightDist + 0.15) {
+          steer = 1.0; // 右に壁 → 左フルステアで回避
+          avoidNote = ' [右壁回避→左]';
+        } else if (leftDist < 0.70 && rightDist > leftDist + 0.15) {
+          steer = -1.0; // 左に壁 → 右フルステアで回避
+          avoidNote = ' [左壁回避→右]';
+        }
+
         final frontClear = centerMin ?? targetDist;
         final drive = cruiseDrive;
 
@@ -1027,6 +1051,7 @@ class RealDriver {
           final deg = (offsets[bestIdx] * 180 / math.pi).toStringAsFixed(0);
           _status(
             'フロアマップ作成中（VFH）: 進路 ${deg}° / 前方 ${frontClear.toStringAsFixed(2)} m / '
+            '左${leftDist.toStringAsFixed(1)} 右${rightDist.toStringAsFixed(1)}$avoidNote / '
             '${(grid.coverage * 100).toStringAsFixed(1)}%',
           );
           onFrame?.call(Float32List.fromList(grid.logOdds), currentCell);
