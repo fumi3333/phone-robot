@@ -342,7 +342,8 @@ class RealDriver {
   /// 送信結果をそのまま返す（R3: 送信失敗をドライバが見られるように）。
   /// 駆動はギアボックスの静止摩擦デッドゾーン補正済みの [driveOf] を使う。
   Future<bool> _sendNorm(double drive, double steer) {
-    final s = invertSteer ? -steer : steer;
+    // real_session.dart の手動ボタンと符号を一致させる（invertSteer=true のとき +255 が左、-255 が右）
+    final s = invertSteer ? steer : -steer;
     return link.sendDriveSteer(
       SerialCommandScale.driveOf(drive),
       SerialCommandScale.of(s),
