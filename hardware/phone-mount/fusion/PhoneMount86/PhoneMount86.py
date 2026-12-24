@@ -9,22 +9,18 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "out")
 
 PARAMS = [  # 名前, mm, 説明
-    ("box_screw_pitch", 42.0, "要実測: 黒い箱の上のネジ2本の中心間"),
-    ("box_screw_slot", 12.0, "ネジ間隔のずれを吸収する長穴の動き幅"),
-    ("box_screw_d", 3.4, "要実測: 箱のネジが通る穴"),
+    ("boss_pitch", 36.4, "箱のボス2本の中心間（写真から。±1mm）"), ("boss_slot", 3.0, "長穴の動き幅"),
+    ("boss_d", 3.2, "要実測: ネジが通る穴"), ("head_d", 7.0, "ネジの頭の座ぐり"), ("head_floor", 2.5, "ネジの頭の下に残る厚み"),
     ("phone_l", 162.3, "スマホの長さ"), ("phone_h", 77.2, "スマホの幅"), ("phone_t", 7.9, "スマホの厚み"),
     ("phone_gap", 2.6, "前後のすき間（ゴムシートの分）"),
-    ("rail_w", 68.0, "レールの幅"), ("rail_front", 10.0, "箱のネジから前へ"), ("rail_back", 146.0, "箱のネジから後ろへ"),
-    ("rail_t", 5.0, "レールの厚み"), ("cradle_back", 120.0, "箱のネジから受け台の後ろ端まで"),
-    ("foot_w", 60.0, "足の幅"), ("foot_l", 52.0, "足の長さ"), ("foot_t", 5.0, "足の厚み"),
-    ("tray_left", 76.0, "受けの左端"), ("tray_right", 72.0, "受けの右端"), ("tray_t", 4.0, "受けの床の厚み"),
-    ("pad_h", 3.0, "ボタンを逃がす段差"),
-    ("btn_left", 55.0, "要実測: ボタンの逃げの左端"), ("btn_right", 20.0, "要実測: ボタンの逃げの右端"),
-    ("wall_t", 4.0, "前壁の厚み"), ("wall_h", 32.0, "前壁の高さ（カメラより下）"),
-    ("lip_t", 3.0, "画面側の縁の厚み"), ("lip_h", 5.0, "画面側の縁の高さ"),
-    ("band_w", 8.0, "輪ゴムの溝の幅"), ("screw_d", 3.4, "M3が通る穴"),
+    ("base_w", 60.0, "板の幅"), ("base_front", 14.0, "ボスから板の前端"), ("base_t", 4.0, "板の厚み"),
+    ("back", 69.5, "ボスから台の後ろ端"), ("tray_left", 76.0, "受けの左端"), ("tray_right", 72.0, "受けの右端"),
+    ("pad_h", 3.0, "ボタンを逃がす段差"), ("btn_left", 55.0, "要実測: ボタンの逃げの左端"), ("btn_right", 20.0, "要実測: ボタンの逃げの右端"),
+    ("wall_t", 4.0, "前壁の厚み"), ("wall_h", 32.0, "前壁の高さ（カメラより下）"), ("lip_t", 3.0, "画面側の縁の厚み"), ("lip_h", 5.0, "画面側の縁の高さ"),
+    ("rib_t", 3.5, "リブの厚み"), ("rib_len", 30.0, "リブの長さ"), ("rib_h", 24.0, "リブの高さ"),
+    ("band_w", 8.0, "輪ゴムの溝の幅"), ("mid_x", 25.2, "後ろの穴の左右位置"), ("mid_y", 61.5, "後ろの穴の前後位置"), ("screw_d", 3.4, "M3が通る穴"),
 ]
-EXPECT = {"rail": 50122, "cradle": 55089, "phone_dummy": 98984}  # build.py の体積 mm3
+EXPECT = {"mount": 52954.7, "phone_dummy": 98984}  # build.py の体積 mm3
 
 
 class Builder:
@@ -117,68 +113,54 @@ def build(design):
     for n, v, c in PARAMS:
         design.userParameters.add(n, vi("%s mm" % v), "mm", c)
     xy, root = b.root.xYConstructionPlane, b.root
-
-    rail = b.box("rail", "-rail_w/2", "rail_w/2", "-rail_back", "rail_front", "0 mm", "rail_t", "new").bodies.item(0)
-    rail.name = "rail"
-    edges = adsk.core.ObjectCollection.create()
-    for e in rail.edges:
-        a, z = e.startVertex.geometry, e.endVertex.geometry
-        if abs(a.x - z.x) < 1e-6 and abs(a.y - z.y) < 1e-6:
-            edges.add(e)
-    fi = root.features.filletFeatures.createInput()
-    fi.addConstantRadiusEdgeSet(edges, vi("5 mm"), False)
-    root.features.filletFeatures.add(fi)
-
-    s = b.sketch(xy, "rail_holes")
-    for sg in ("-", ""):
-        x = "%sbox_screw_pitch/2" % sg
-        b.rect(s, x + " - box_screw_slot/2", x + " + box_screw_slot/2", "-box_screw_d/2", "box_screw_d/2")
-        for e in ("-", "+"):
-            b.circle(s, "%s %s box_screw_slot/2" % (x, e), "0 mm", "box_screw_d")
-        x = "%s18 mm" % sg
-        b.rect(s, x + " - screw_d/2", x + " + screw_d/2", "-120 mm", "-60 mm")
-        for y in ("-120 mm", "-60 mm"):
-            b.circle(s, x, y, "screw_d")
-    for x in (-27, -9, 9, 27):
-        b.circle(s, "%d mm" % x, "-134 mm", "screw_d")
-    b.extrude(s, "-1 mm", "rail_t + 2 mm", "cut", rail, "rail_holes")
-
-    # 受け台。y() は受け台の後ろ端から、z は箱の上面から
-    y = lambda e: "-cradle_back + " + e
-    y0, y1 = "-cradle_back", y("lip_t")
-    y2 = y("lip_t + phone_t + phone_gap"); y3 = y2 + " + wall_t"
-    zf, zt = "rail_t + foot_t", "rail_t + foot_t + tray_t"
-    zp = zt + " + pad_h"
-    c = b.box("foot", "-foot_w/2", "foot_w/2", y0, y("foot_l"), "rail_t", "foot_t", "new").bodies.item(0)
-    c.name = "cradle"
-    b.box("tray", "-tray_left", "tray_right", y0, y3, zf, "tray_t", "join", c)
-    b.box("pad_left", "-tray_left", "-btn_left", y0, y3, zt, "pad_h", "join", c)
-    b.box("pad_right", "btn_right", "tray_right", y0, y3, zt, "pad_h", "join", c)
-    b.box("wall", "-tray_left", "tray_right", y2, y3, zf, "tray_t + pad_h + wall_h", "join", c)
-    b.box("lip", "-tray_left", "tray_right", y0, y1, zf, "tray_t + pad_h + lip_h", "join", c)
+    y0 = "-back"; y1 = "-back + lip_t"; y2 = y1 + " + phone_t + phone_gap"; y3 = y2 + " + wall_t"; zp = "base_t + pad_h"
+    m = b.box("base", "-base_w/2", "base_w/2", y0, "base_front", "0 mm", "base_t", "new").bodies.item(0)
+    m.name = "mount"
+    b.box("tray", "-tray_left", "tray_right", y0, y3, "0 mm", "base_t", "join", m)
+    b.box("pad_left", "-tray_left", "-btn_left", y0, y3, "base_t", "pad_h", "join", m)
+    b.box("pad_right", "btn_right", "tray_right", y0, y3, "base_t", "pad_h", "join", m)
+    b.box("wall", "-tray_left", "tray_right", y2, y3, "0 mm", zp + " + wall_h", "join", m)
+    b.box("lip", "-tray_left", "tray_right", y0, y1, "0 mm", zp + " + lip_h", "join", m)
 
     s = b.sketch(root.yZConstructionPlane, "ribs")
-    pts = [(y3 + " - 1 mm", zf + " - 1 mm"), (y("foot_l - 2 mm"), zf + " - 1 mm"), (y3 + " - 1 mm", zp + " + 24 mm")]
+    pts = [(y3 + " - 1 mm", "base_t - 1 mm"), (y3 + " + rib_len", "base_t - 1 mm"), (y3 + " + rib_len", "base_t"), (y3 + " - 1 mm", zp + " + rib_h")]
     sp = [s.modelToSketchSpace(adsk.core.Point3D.create(0, b.val(p), b.val(q))) for p, q in pts]
     L = s.sketchCurves.sketchLines
-    l1 = L.addByTwoPoints(sp[0], sp[1]); l2 = L.addByTwoPoints(l1.endSketchPoint, sp[2])
-    L.addByTwoPoints(l2.endSketchPoint, l1.startSketchPoint)
-    for pt, (p, q) in zip((l1.startSketchPoint, l1.endSketchPoint, l2.endSketchPoint), pts):
+    ls = [L.addByTwoPoints(sp[0], sp[1])]
+    for q in sp[2:]:
+        ls.append(L.addByTwoPoints(ls[-1].endSketchPoint, q))
+    L.addByTwoPoints(ls[-1].endSketchPoint, ls[0].startSketchPoint)
+    for pt, (p, q) in zip([ls[0].startSketchPoint] + [l.endSketchPoint for l in ls], pts):
         b.pin(s, pt, 1, p); b.pin(s, pt, 2, q)
-    b.extrude(s, "-28 mm", "3.5 mm", "join", c, "rib_left")
-    b.extrude(s, "24.5 mm", "3.5 mm", "join", c, "rib_right")
+    b.extrude(s, "-base_w/2", "rib_t", "join", m, "rib_left")
+    b.extrude(s, "base_w/2 - rib_t", "rib_t", "join", m, "rib_right")
 
+    for nm, d, z0 in (("boss_holes", "boss_d", "-1 mm"), ("boss_heads", "head_d", "head_floor")):
+        s = b.sketch(xy, nm)
+        for sg in ("-", ""):
+            x = "%sboss_pitch/2" % sg
+            b.rect(s, x + " - boss_slot/2", x + " + boss_slot/2", "-%s/2" % d, "%s/2" % d)
+            for e in ("-", "+"):
+                b.circle(s, "%s %s boss_slot/2" % (x, e), "0 mm", d)
+        b.extrude(s, z0, "base_t + 2 mm", "cut", m, nm)
+    for nm, d, z0 in (("mid_holes", "screw_d", "-1 mm"), ("mid_heads", "7 mm", "2 mm")):
+        s = b.sketch(xy, nm)
+        for sg in ("-", ""):
+            b.circle(s, "%smid_x" % sg, "-mid_y", d)
+        b.extrude(s, z0, zp + " + 2 mm", "cut", m, nm)
+    s = b.sketch(xy, "windows")
+    b.rect(s, "-9 mm", "9 mm", "-9 mm", "9 mm")
+    for x in (-20, 20):
+        for v in (-49.5, -18):
+            b.rect(s, "%g mm" % (x - 2.5), "%g mm" % (x + 2.5), "%g mm" % v, "%g mm" % (v + 2))
+    b.rect(s, "-12 mm - band_w/2", "-12 mm + band_w/2", y3, y3 + " + 3.5 mm")
+    b.extrude(s, "-1 mm", "base_t + 2 mm", "cut", m, "windows")
     s = b.sketch(xy, "band_grooves")
     for x in ("-12 mm", "50 mm"):
-        b.rect(s, x + " - band_w/2", x + " + band_w/2", y0 + " - 1 mm", y3 + " + 1 mm")
-    b.extrude(s, zf + " - 1 mm", "2.5 mm", "cut", c, "band_grooves")
-    s = b.sketch(xy, "foot_holes")
-    for x in ("-18 mm", "18 mm"):
-        for v in ("27 mm", "43 mm"):
-            b.circle(s, x, y(v), "screw_d")
-    b.extrude(s, "rail_t - 1 mm", "foot_t + 2 mm", "cut", c, "foot_holes")
+        b.rect(s, x + " - band_w/2", x + " + band_w/2", y0 + " - 1 mm", y3)
+    b.extrude(s, "-1 mm", "2.5 mm", "cut", m, "band_grooves")
 
-    ph = b.box("phone_dummy", "-phone_l/2", "phone_l/2", y("lip_t + phone_gap/2"), y("lip_t + phone_gap/2 + phone_t"),
+    ph = b.box("phone_dummy", "-phone_l/2", "phone_l/2", y1 + " + phone_gap/2", y1 + " + phone_gap/2 + phone_t",
                zp, "phone_h", "new").bodies.item(0)
     ph.name = "phone_dummy"
     ph.opacity = 0.35
@@ -210,7 +192,7 @@ def run(context):
         build(design)
         res["base"] = report(design)
         # 寸法を変えて崩れないかを試し、元へ戻す
-        for n, v in (("box_screw_pitch", 46), ("wall_h", 28), ("cradle_back", 112)):
+        for n, v in (("boss_pitch", 38), ("wall_h", 28), ("back", 67)):
             p = design.userParameters.itemByName(n); old = p.expression
             p.expression = "%s mm" % v; adsk.doEvents()
             res["change_%s_%s" % (n, v)] = report(design)
@@ -223,7 +205,7 @@ def run(context):
             except Exception as e: res["export"][k] = str(e)
         ex("f3d", lambda: em.execute(em.createFusionArchiveExportOptions(os.path.join(OUT, "phone_mount_86.f3d"))))
         ex("step", lambda: em.execute(em.createSTEPExportOptions(os.path.join(OUT, "phone_mount_86_fusion.step"))))
-        for n in ("rail", "cradle"):
+        for n in ("mount",):
             ex(n + "_stl", lambda: em.execute(em.createSTLExportOptions(root.bRepBodies.itemByName(n), os.path.join(OUT, n + "_fusion.stl"))))
         vp = app.activeViewport
         cam = vp.camera
