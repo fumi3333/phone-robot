@@ -50,6 +50,7 @@
 - ログの形式: MP4 動画 ＋ ミリ秒の時刻つきコマンド CSV。
 
 - 2026-12-23 スマホ固定台の初稿を `hardware/phone-mount/` に作成（ブランチ feat/phone-mount-cad）。横向き・垂直・車体後ろ寄り、中央の箱の既存ネジ2本で共締め。寸法は写真からの推定で、実測・印刷・取り付けは未確認。測る項目は同フォルダの README。
+- 2026-12-24 本人の許可で Fusion をPCへ導入中（winget、公式）。寸法を後から直せる Fusion 用スクリプトを `hardware/phone-mount/fusion/PhoneMount86/` に作成（未実行）。導入後に本人がログイン → Claude が実行して体積を照合する。
 
 ## ソフトの状態
 

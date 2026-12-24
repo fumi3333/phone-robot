@@ -1,0 +1,8 @@
+{
+  "autodeskProduct": "Fusion",
+  "type": "script",
+  "author": "",
+  "description": {"": "86 phone mount (parametric)"},
+  "supportedOS": "windows|mac",
+  "editEnabled": true
+}
