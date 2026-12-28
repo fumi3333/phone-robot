@@ -28,11 +28,12 @@ def run(context):
         # タイムライン履歴を有効化（パラメトリックデザインモード）
         design.designType = adsk.fusion.DesignTypes.ParametricDesignType
 
-        # 新規コンポーネントを作成
-        occs = design.rootComponent.occurrences
-        occ = occs.addNewComponent(adsk.core.Matrix3D.create())
-        comp = occ.component
-        comp.name = "AE86_Phone_Mount_v2"
+        # 新規 Fusion の「パーツ デザイン」ドキュメントにも対応するため rootComponent に直接作成
+        comp = design.rootComponent
+        try:
+            comp.name = "AE86_Phone_Mount_v2"
+        except:
+            pass
 
         sketches = comp.sketches
         extrudes = comp.features.extrudeFeatures
@@ -187,22 +188,28 @@ def run(context):
             except:
                 pass
 
-        # 9. 可能であれば .f3d ネイティブファイルも自動書き出し (学生版・対応環境用)
-        saved_msg = ""
+        # 9. 提出用 .f3d ネイティブファイル（設計履歴つき）を自動書き出し
+        saved_files = []
         out_dir = r"C:\phone-robot\hardware\phone_mount"
+        log_path = os.path.join(out_dir, "fusion_autobuild.log")
         if os.path.isdir(out_dir):
-            try:
-                exp_mgr = design.exportManager
-                f3d_path = os.path.join(out_dir, "rc_phone_mount_v2.f3d")
-                f3d_opts = exp_mgr.createFusionArchiveExportOptions(f3d_path)
-                exp_mgr.execute(f3d_opts)
-                saved_msg = "\n自動書き出し完了: " + f3d_path
-            except:
-                saved_msg = "\n(ファイル -> エクスポート から .f3d 形式で保存できます)"
+            exp_mgr = design.exportManager
+            for fname in ["rc_phone_mount_v2.f3d", "AE86_スマホ固定治具_松田晴史_2527084.f3d"]:
+                try:
+                    fpath = os.path.join(out_dir, fname)
+                    f3d_opts = exp_mgr.createFusionArchiveExportOptions(fpath)
+                    exp_mgr.execute(f3d_opts)
+                    saved_files.append(fpath)
+                except Exception as ex:
+                    with open(log_path, "a", encoding="utf-8") as lf:
+                        lf.write("F3D_EXPORT_WARN ({}): {}\n".format(fname, ex))
+            with open(log_path, "a", encoding="utf-8") as lf:
+                lf.write("BUILD_SUCCESS saved={}\n".format(saved_files))
 
         app.activeViewport.fit()
+        saved_msg = ("\n自動保存完了:\n" + "\n".join(saved_files)) if saved_files else "\n(ファイル -> エクスポート から .f3d 形式で保存できます)"
         ui.messageBox(
-            "AE86 スマホ固定治具 v2（Fusion タイムライン履歴付き）を生成しました！"
+            "AE86 スマホ固定治具 v2（先生提出用・Fusion タイムライン履歴付き）を生成しました！"
             + saved_msg
         )
     except:
