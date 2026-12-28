@@ -1,6 +1,6 @@
 # 現在の正（CURRENT）
 
-最終更新: 2026-12-11
+最終更新: 2026-12-28
 ここに書いてあることが「今の状態」。日記と食い違ったらこちらが正。
 2026-11-15 に、それ以前の記述（L298N 前提・未組み立て）を全面差し替えした。
 
@@ -14,7 +14,7 @@
 ## リポジトリと公開の状態
 
 - GitHub: https://github.com/fumi3333/phone-robot （public、MIT）
-- 最新リリース v0.9.5 を公開済み（CI で全ユニットテスト通過・APK ビルド・リリース）。GitHub Pages の Web 版 HUD: https://fumi3333.github.io/phone-robot/
+- 最新リリース v0.9.16 を公開済み（CI で全 29 件のユニットテスト通過・APK ビルド・リリース）。GitHub Pages の Web 版 HUD: https://fumi3333.github.io/phone-robot/
 - Zenn 記事3本を公開済み。記事3は Zennfes Autumn 2026「物理デバイスを使った開発」に応募済み（締切 2026-12-16）。
 
 ## ハードの状態（2026-11-15 時点）
@@ -97,6 +97,11 @@
   - `real_session.dart` / `real_page.dart`: 前後（アクセル）と左右（ステア）を独立した 2 軸（`setManualAxes` + `Listener` マルチタッチポインタ追跡 + 斜めフリック対応）に分離。左右ボタン単体押し時は前進させず（`c,0,±255`）全電力をステアリングモーターだけに 100% 集中させ、「前＋右」同時押し時のみ前進＋ステアを同時出力するよう改修。
   - `real_session.dart` / `real_driver.dart`: 手前 90cm / 65cm からの段階減速や旋回時の駆動パワー絞りを廃止し、通常は設定パワーのまましっかり回して前方 50cm 未満（VFH は 42cm 以下）になったらシンプルに一旦ストップする挙動へ統一。
   - `esp32_toyota86_asbuilt.ino`（v2.4）: ステアリングを減衰なしの `digitalWrite(HIGH/LOW)` 完全直流 100% フル出力とし、シリアル行の `"c,"` 部分一致救済を追加。
+- 2026-12-15〜12-23 新 ESP32 (`CP2102`, `COM9`) 換装 & v0.9.12〜v0.9.16:
+  - 短絡故障した旧 ESP32 から新 ESP32 へ交換し、実機配線に合わせてピン確定（`GPIO16`=前進、`GPIO17`=後退、`GPIO19`=左折、`GPIO18`=右折）、速度スライダー範囲を `50..255`（既定 30% = PWM `112`）へ拡張。
+  - 手動ボタンと自動走行の `invertSteer` 符号不一致バグを修正、壁前停止（`0.42m`）後の逆ステア後退切り返し脱出と側方壁 `0.85m` 早期回避、および自動運転ボタンの右端大型配置（`v0.9.16`）を実装。
+- 2026-12-28 スマホ固定治具 3D CAD v2 単一ソリッド再設計（`hardware/phone_mount/` & Google ドライブ `RCカー_スマホ固定治具_3D設計/v2_完成CADデータ_Fusion無料版_FreeCAD_3Dプリント対応`）:
+  - ドライブ上の旧 Three.js 出力 STL の非多様体エッジ（16本）と未貫通穴・未完成 Fusion スクリプトを解消し、OpenCASCADE（`build123d`）で単一 B-Rep ソリッド（`rc_phone_mount_v2_solid.step`）と水密検証済み STL 2種（装着向き / 天面下向きサポート不要印刷用、`is_watertight=True`, `euler=-8`）および Fusion 無料版対応アドインスクリプト（`RCPhoneMount_v2`、ローカル Fusion `API/Scripts` にも登録済）を生成・保存。
 - 実機リスクの一覧は docs/note10plus-risks.md。R5（深度の視野角が近似値）は自宅で 1m 実測の較正が必要。
 
 ## 未確認のこと
