@@ -1,32 +1,18 @@
-# Autodesk Fusion (個人用無料版 / 商用版 共通) パラメトリック生成スクリプト v2
-# AE86 (1/16) 用 スマホ固定治具（単一ソリッド・角丸R4.5・安定フット・前面コの字モーター抜き・車軸逃げ・天面M3&1/4穴）
+# Autodesk Fusion (学生無料版 / 個人用無料版 共通) パラメトリック生成スクリプト v2.1
+# AE86 (1/16) 用 スマホ固定治具（タイムライン履歴付き・単一ソリッド・角丸フィレット・天面M3&1/4貫通穴・.f3d自動保存）
 # 単位: Fusion API 内部単位は cm (1.0 = 10mm)
 
+import os
 import adsk.core
 import adsk.fusion
 import traceback
 
 
-def add_rounded_rect(sketch, cx, cy, w, h, r):
-    """スケッチ平面上に角丸長方形の閉じたプロファイル線分＋円弧を描く（フィレット不要で確実）"""
-    lines = sketch.sketchCurves.sketchLines
-    arcs = sketch.sketchCurves.sketchArcs
-    x0, x1 = cx - w / 2.0, cx + w / 2.0
-    y0, y1 = cy - h / 2.0, cy + h / 2.0
-    r = min(r, w / 2.0 - 0.02, h / 2.0 - 0.02)
-
-    p = adsk.core.Point3D.create
-    # 4直線
-    l_bot = lines.addByTwoPoints(p(x0 + r, y0, 0), p(x1 - r, y0, 0))
-    l_rgt = lines.addByTwoPoints(p(x1, y0 + r, 0), p(x1, y1 - r, 0))
-    l_top = lines.addByTwoPoints(p(x1 - r, y1, 0), p(x0 + r, y1, 0))
-    l_lft = lines.addByTwoPoints(p(x0, y1 - r, 0), p(x0, y0 + r, 0))
-
-    # 4円弧 (反時計回り)
-    arcs.addByCenterStartSweep(p(x1 - r, y0 + r, 0), l_bot.endSketchPoint, 1.57079632679)
-    arcs.addByCenterStartSweep(p(x1 - r, y1 - r, 0), l_rgt.endSketchPoint, 1.57079632679)
-    arcs.addByCenterStartSweep(p(x0 + r, y1 - r, 0), l_top.endSketchPoint, 1.57079632679)
-    arcs.addByCenterStartSweep(p(x0 + r, y0 + r, 0), l_lft.endSketchPoint, 1.57079632679)
+def collect_all_profiles(sketch):
+    col = adsk.core.ObjectCollection.create()
+    for i in range(sketch.profiles.count):
+        col.add(sketch.profiles.item(i))
+    return col
 
 
 def run(context):
@@ -39,7 +25,10 @@ def run(context):
             ui.messageBox("デザインワークスペースを開いてから実行してください。")
             return
 
-        # 新規コンポーネントを作成して履歴を綺麗に分離
+        # タイムライン履歴を有効化（パラメトリックデザインモード）
+        design.designType = adsk.fusion.DesignTypes.ParametricDesignType
+
+        # 新規コンポーネントを作成
         occs = design.rootComponent.occurrences
         occ = occs.addNewComponent(adsk.core.Matrix3D.create())
         comp = occ.component
@@ -47,18 +36,19 @@ def run(context):
 
         sketches = comp.sketches
         extrudes = comp.features.extrudeFeatures
+        fillets = comp.features.filletFeatures
+        chamfers = comp.features.chamferFeatures
         planes = comp.constructionPlanes
 
         # ===== パラメータ（cm単位: 1.0cm = 10mm） =====
-        W = 6.80          # フード外幅 (68mm)
-        D = 6.30          # フード前後奥行 (63mm: Y=0 後端, Y=6.30 前端)
-        H = 11.20         # 全高 (112mm)
+        W = 6.80          # フード外幅 (68.0mm)
+        D = 6.30          # フード前後奥行 (63.0mm: Y=0 後端, Y=6.30 前端)
+        H = 11.20         # 全高 (112.0mm)
         WALL = 0.30       # 壁厚 (3.0mm)
         CAP = 0.40        # 天面厚 (4.0mm)
-        R_OUT = 0.45      # 外周角丸 (4.5mm)
-        R_IN = 0.15       # 内周角丸 (1.5mm)
+        R_OUT = 0.45      # 外周縦エッジのフィレット半径 (4.5mm)
 
-        FOOT_EXT = 1.10   # 左右安定フット張り出し (片側11mm -> 全幅90mm)
+        FOOT_EXT = 1.10   # 左右安定フット張り出し (片側11.0mm -> 全幅90.0mm)
         FOOT_H = 0.35     # 安定フット厚 (3.5mm)
 
         SLOT_Y0 = 2.35    # スマホ横スリット後端 (23.5mm)
@@ -68,111 +58,152 @@ def run(context):
         AX_Y1 = 4.50      # 車軸逃げ前端 (45.0mm)
         AX_H = 1.80       # 車軸逃げ高さ (18.0mm)
 
-        MOT_W = 3.00      # 前面モーター抜き幅 (30.0mm -> 左右太足各19mm)
+        MOT_W = 3.00      # 前面モーター抜き幅 (30.0mm -> 左右太足各19.0mm)
         MOT_H = 3.08      # 前面モーター抜き高さ (30.8mm)
 
         REAR_W = 5.36     # 後面下端バンパー逃げ幅 (53.6mm)
         REAR_H = 0.40     # 後面下端バンパー逃げ高さ (4.0mm)
 
         val = adsk.core.ValueInput.createByReal
+        p3d = adsk.core.Point3D.create
         NEW_BODY = adsk.fusion.FeatureOperations.NewBodyFeatureOperation
         JOIN = adsk.fusion.FeatureOperations.JoinFeatureOperation
         CUT = adsk.fusion.FeatureOperations.CutFeatureOperation
 
         # 1. 外殻モノブロック本体 (XY平面 -> +Zへ押し出し)
         sk1 = sketches.add(comp.xYConstructionPlane)
-        sk1.name = "01_Outer_Shell"
-        add_rounded_rect(sk1, 0.0, D / 2.0, W, D, R_OUT)
-        extrudes.addSimple(sk1.profiles.item(0), val(H), NEW_BODY)
+        sk1.name = "01_Outer_Block"
+        sk1.sketchCurves.sketchLines.addTwoPointRectangle(
+            p3d(-W / 2.0, 0.0, 0.0),
+            p3d(W / 2.0, D, 0.0),
+        )
+        ext1 = extrudes.addSimple(sk1.profiles.item(0), val(H), NEW_BODY)
+        body = ext1.bodies.item(0)
+        body.name = "PhoneMount_Unibody"
+
+        # 外周の縦4辺に R4.5mm フィレットを付与
+        vert_edges = adsk.core.ObjectCollection.create()
+        for i in range(body.edges.count):
+            e = body.edges.item(i)
+            p0, p1 = e.startVertex.geometry, e.endVertex.geometry
+            if abs(p0.x - p1.x) < 1e-4 and abs(p0.y - p1.y) < 1e-4 and abs(abs(p0.z - p1.z) - H) < 1e-3:
+                vert_edges.add(e)
+        if vert_edges.count > 0:
+            f_in = fillets.createInput()
+            f_in.addConstantRadiusEdgeSet(vert_edges, val(R_OUT), True)
+            fillets.add(f_in)
 
         # 2. 左右安定フット (XY平面 -> +Zへ結合押し出し)
         sk2 = sketches.add(comp.xYConstructionPlane)
         sk2.name = "02_Stability_Feet"
-        add_rounded_rect(sk2, 0.0, SLOT_Y0 / 2.0, W + 2.0 * FOOT_EXT, SLOT_Y0, 0.30)
-        # 複数プロファイルに分かれる場合があるため全プロファイルを選択
-        profs2 = adsk.core.ObjectCollection.create()
-        for i in range(sk2.profiles.count):
-            profs2.add(sk2.profiles.item(i))
-        extrudes.addSimple(profs2, val(FOOT_H), JOIN)
+        sk2.sketchCurves.sketchLines.addTwoPointRectangle(
+            p3d(-(W / 2.0 + FOOT_EXT), 0.0, 0.0),
+            p3d(W / 2.0 + FOOT_EXT, SLOT_Y0, 0.0),
+        )
+        extrudes.addSimple(collect_all_profiles(sk2), val(FOOT_H), JOIN)
 
-        # 3. 内部くり抜き (XY平面 -> Z=H-CAP までカット)
+        # 3. 内部くり抜き (XY平面 -> Z = H - CAP までカット)
         sk3 = sketches.add(comp.xYConstructionPlane)
         sk3.name = "03_Inner_Cavity"
-        add_rounded_rect(sk3, 0.0, D / 2.0, W - 2.0 * WALL, D - 2.0 * WALL, R_IN)
-        profs3 = adsk.core.ObjectCollection.create()
-        for i in range(sk3.profiles.count):
-            profs3.add(sk3.profiles.item(i))
-        extrudes.addSimple(profs3, val(H - CAP), CUT)
+        sk3.sketchCurves.sketchLines.addTwoPointRectangle(
+            p3d(-W / 2.0 + WALL, WALL, 0.0),
+            p3d(W / 2.0 - WALL, D - WALL, 0.0),
+        )
+        extrudes.addSimple(collect_all_profiles(sk3), val(H - CAP), CUT)
 
-        # 4. スマホ横通しスリット + 車軸逃げ (YZ平面: modelToSketchSpaceで3D座標を正確に投影)
-        sk4 = sketches.add(comp.yZConstructionPlane)
-        sk4.name = "04_Phone_Slot_and_Axle_Notch"
-        p_slot_a = sk4.modelToSketchSpace(adsk.core.Point3D.create(0, SLOT_Y0, -0.2))
-        p_slot_b = sk4.modelToSketchSpace(adsk.core.Point3D.create(0, SLOT_Y1, SLOT_Z1))
-        sk4.sketchCurves.sketchLines.addTwoPointRectangle(p_slot_a, p_slot_b)
+        # 4a. スマホ横通しスリット (YZ平面から左右対称に完全貫通カット)
+        full_span = (W + 2.0 * FOOT_EXT + 2.0) * 2.0
+        sk4a = sketches.add(comp.yZConstructionPlane)
+        sk4a.name = "04a_Phone_Slot"
+        pa0 = sk4a.modelToSketchSpace(p3d(0.0, SLOT_Y0, -0.2))
+        pa1 = sk4a.modelToSketchSpace(p3d(0.0, SLOT_Y1, SLOT_Z1))
+        sk4a.sketchCurves.sketchLines.addTwoPointRectangle(pa0, pa1)
+        cut4a = extrudes.createInput(collect_all_profiles(sk4a), CUT)
+        cut4a.setSymmetricExtent(val(full_span), True)
+        extrudes.add(cut4a)
 
-        p_ax_a = sk4.modelToSketchSpace(adsk.core.Point3D.create(0, SLOT_Y1 - 0.1, -0.2))
-        p_ax_b = sk4.modelToSketchSpace(adsk.core.Point3D.create(0, AX_Y1, AX_H))
-        sk4.sketchCurves.sketchLines.addTwoPointRectangle(p_ax_a, p_ax_b)
+        # 4b. 車軸を通す逃げ穴 (独立スケッチで確実にプロファイル生成)
+        sk4b = sketches.add(comp.yZConstructionPlane)
+        sk4b.name = "04b_Axle_Notch"
+        pb0 = sk4b.modelToSketchSpace(p3d(0.0, SLOT_Y0, -0.2))
+        pb1 = sk4b.modelToSketchSpace(p3d(0.0, AX_Y1, AX_H))
+        sk4b.sketchCurves.sketchLines.addTwoPointRectangle(pb0, pb1)
+        cut4b = extrudes.createInput(collect_all_profiles(sk4b), CUT)
+        cut4b.setSymmetricExtent(val(full_span), True)
+        extrudes.add(cut4b)
 
-        profs4 = adsk.core.ObjectCollection.create()
-        for i in range(sk4.profiles.count):
-            profs4.add(sk4.profiles.item(i))
-        cut4 = extrudes.createInput(profs4, CUT)
-        cut4.setSymmetricExtent(val(W + 2.0 * FOOT_EXT + 1.0), True)
-        extrudes.add(cut4)
-
-        # 5. 前面モーター抜き (XY底面から +Zへ MOT_H だけ押し出しカット -> 法線ミスが起きず100%確実)
+        # 5. 前面モーター抜き (XY底面から +Z へ MOT_H 押し出しカット: 太足のコの字)
         sk5 = sketches.add(comp.xYConstructionPlane)
         sk5.name = "05_Front_Motor_Cutout"
         sk5.sketchCurves.sketchLines.addTwoPointRectangle(
-            adsk.core.Point3D.create(-MOT_W / 2.0, D - WALL - 0.3, 0),
-            adsk.core.Point3D.create(MOT_W / 2.0, D + 0.3, 0),
+            p3d(-MOT_W / 2.0, D - WALL - 0.4, 0.0),
+            p3d(MOT_W / 2.0, D + 0.4, 0.0),
         )
-        profs5 = adsk.core.ObjectCollection.create()
-        for i in range(sk5.profiles.count):
-            profs5.add(sk5.profiles.item(i))
-        extrudes.addSimple(profs5, val(MOT_H), CUT)
+        extrudes.addSimple(collect_all_profiles(sk5), val(MOT_H), CUT)
 
-        # 6. 後面下端バンパー逃げ (XY底面から +Zへ REAR_H だけ押し出しカット)
+        # 6. 後面下端バンパー逃げ (XY底面から +Z へ REAR_H 押し出しカット)
         sk6 = sketches.add(comp.xYConstructionPlane)
         sk6.name = "06_Rear_Bumper_Relief"
         sk6.sketchCurves.sketchLines.addTwoPointRectangle(
-            adsk.core.Point3D.create(-REAR_W / 2.0, -0.3, 0),
-            adsk.core.Point3D.create(REAR_W / 2.0, WALL + 0.3, 0),
+            p3d(-REAR_W / 2.0, -0.4, 0.0),
+            p3d(REAR_W / 2.0, WALL + 0.4, 0.0),
         )
-        profs6 = adsk.core.ObjectCollection.create()
-        for i in range(sk6.profiles.count):
-            profs6.add(sk6.profiles.item(i))
-        extrudes.addSimple(profs6, val(REAR_H), CUT)
+        extrudes.addSimple(collect_all_profiles(sk6), val(REAR_H), CUT)
 
-        # 7. 天面拡張マウント穴 (4x M3 [φ3.4mm] + 中央 1/4" [φ6.5mm] 貫通穴)
-        pl_top_in = planes.createInput()
-        pl_top_in.setByOffset(comp.xYConstructionPlane, val(H + 0.1))
-        top_plane = planes.add(pl_top_in)
-        top_plane.name = "Top_Cap_Holes_Plane"
+        # 7. 天面拡張マウント穴 (Z = H - CAP - 0.2 のオフセットXY平面から +Z へ確実に貫通カット)
+        pl_in = planes.createInput()
+        pl_in.setByOffset(comp.xYConstructionPlane, val(H - CAP - 0.2))
+        hole_plane = planes.add(pl_in)
+        hole_plane.name = "Top_Holes_Plane"
 
-        sk7 = sketches.add(top_plane)
+        sk7 = sketches.add(hole_plane)
         sk7.name = "07_Top_Expansion_Holes"
         circles = sk7.sketchCurves.sketchCircles
         cy = D / 2.0
+        z_pl = H - CAP - 0.2
         for dx, dy in [(-1.2, -1.2), (1.2, -1.2), (-1.2, 1.2), (1.2, 1.2)]:
-            c_pt = sk7.modelToSketchSpace(adsk.core.Point3D.create(dx, cy + dy, H + 0.1))
-            circles.addByCenterRadius(c_pt, 0.17)  # φ3.4mm
-        c_mid = sk7.modelToSketchSpace(adsk.core.Point3D.create(0.0, cy, H + 0.1))
-        circles.addByCenterRadius(c_mid, 0.325)    # φ6.5mm
+            pt = sk7.modelToSketchSpace(p3d(dx, cy + dy, z_pl))
+            circles.addByCenterRadius(pt, 0.17)   # φ3.4mm (M3通し穴)
+        pt_mid = sk7.modelToSketchSpace(p3d(0.0, cy, z_pl))
+        circles.addByCenterRadius(pt_mid, 0.325)  # φ6.5mm (1/4インチ三脚ネジ通し穴)
+        extrudes.addSimple(collect_all_profiles(sk7), val(CAP + 0.6), CUT)
 
-        profs7 = adsk.core.ObjectCollection.create()
-        for i in range(sk7.profiles.count):
-            profs7.add(sk7.profiles.item(i))
-        cut7 = extrudes.createInput(profs7, CUT)
-        cut7.setSymmetricExtent(val(CAP + 0.5), True)
-        extrudes.add(cut7)
+        # 8. 天面外周の軽い面取り (0.9mm)
+        top_edges = adsk.core.ObjectCollection.create()
+        for i in range(body.faces.count):
+            f = body.faces.item(i)
+            bb = f.boundingBox
+            if abs(bb.minPoint.z - H) < 1e-3 and abs(bb.maxPoint.z - H) < 1e-3:
+                for j in range(f.loops.count):
+                    lp = f.loops.item(j)
+                    if lp.isOuter:
+                        for k in range(lp.edges.count):
+                            top_edges.add(lp.edges.item(k))
+        if top_edges.count > 0:
+            try:
+                ch_in = chamfers.createInput2()
+                ch_in.chamferEdgeSets.addEqualDistanceChamferEdgeSet(top_edges, val(0.09), True)
+                chamfers.add(ch_in)
+            except:
+                pass
+
+        # 9. 可能であれば .f3d ネイティブファイルも自動書き出し (学生版・対応環境用)
+        saved_msg = ""
+        out_dir = r"C:\phone-robot\hardware\phone_mount"
+        if os.path.isdir(out_dir):
+            try:
+                exp_mgr = design.exportManager
+                f3d_path = os.path.join(out_dir, "rc_phone_mount_v2.f3d")
+                f3d_opts = exp_mgr.createFusionArchiveExportOptions(f3d_path)
+                exp_mgr.execute(f3d_opts)
+                saved_msg = "\n自動書き出し完了: " + f3d_path
+            except:
+                saved_msg = "\n(ファイル -> エクスポート から .f3d 形式で保存できます)"
 
         app.activeViewport.fit()
         ui.messageBox(
-            "AE86 スマホ固定治具 v2（単一ソリッド完全版）を生成しました！\n"
-            "・角丸外殻 / 安定フット / 前面コの字モーター抜き / 車軸逃げ / 後面バンパー逃げ / 天面M3&1/4穴 すべて反映済み"
+            "AE86 スマホ固定治具 v2（Fusion タイムライン履歴付き）を生成しました！"
+            + saved_msg
         )
     except:
         if ui:
