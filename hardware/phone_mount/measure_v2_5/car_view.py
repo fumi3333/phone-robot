@@ -1,4 +1,4 @@
-"""回せる3D（car_view.html）を作る。車体（car_detailed）＋治具 v3.2 ＋スマホの目安。外部の部品は読み込まない。"""
+"""回せる3D（car_view.html）を作る。車体（car_detailed）＋治具 v3.3 ＋スマホの目安。外部の部品は読み込まない。"""
 import json, base64; from pathlib import Path
 import numpy as np
 from build123d import import_step, Pos, Rot, Box, fillet, Axis, GeomType
@@ -16,22 +16,22 @@ LIGHT = {"#33383f": "#7d8691", "#3b4149": "#8a939e", "#3f4650": "#7d8691", "#4a5
 for d in D:   # 12/29の定規入りの真上の写真に合わせて 1.02 倍
     for q in "ve": d[q] = b64(np.frombuffer(base64.b64decode(d[q]), "<f4")*1.02, "<f4")
 for d in D: d["g"] = "car"; d["c"] = HL.get(d["n"], LIGHT.get(d["c"], d["c"]))
-D.append(pack("治具 v3.2", "#ff8a1f", import_step(str(H.parent/"rc_phone_mount_v3_2_solid.step")).solids()[0], "mount"))
+D.append(pack("治具 v3.3", "#ff8a1f", import_step(str(H.parent/"rc_phone_mount_v3_3_solid.step")).solids()[0], "mount"))
 ph = Box(162.3, 7.9, 77.2); ph = fillet(ph.edges().filter_by(Axis.Y), 6); D.append(pack("スマホ Note 10+（ケースなし162.3×77.2×7.9）", "#79c7ff", Pos(0, 43.5, 42+38.6)*ph, "phone"))
 from build123d import Cylinder, Plane, Vector, Compound, extrude, Circle
 def rope(P, r): return Compound(children=[extrude(Plane(Vector(*a), z_dir=Vector(*b)-Vector(*a))*Circle(r), (Vector(*b)-Vector(*a)).length) for a, b in zip(P, P[1:])])
-for s in (-1, 1): D.append(pack("共締めする元のネジ（中と前）", "#e2c044", Compound(children=[Pos(s*x, y, z+2.6+.7)*Cylinder(2.2, 1.4) for x, y, z in ((28.9, 114.7, 26.0), (29.6, 148.7, 18.7))]), "mount"))
+for s in (-1, 1): D.append(pack("共締めする元のネジ（中と前）", "#e2c044", Compound(children=[Pos(s*x, y, z+2.6+.7)*Cylinder(2.2, 1.4) for x, y, z in ((28.9, 114.7, 25.9), (29.7, 148.6, 20.1))]), "mount"))
 D.append(pack("背面カメラの目安（位置は未実測）", "#1b1e22", Compound(children=[Pos(x, 47.7, 109)*Rot(90, 0, 0)*Cylinder(5, 1) for x in (-68, -54.5, -41)]), "phone"))   # 画面側（後ろ）から見て左上
 D.append(pack("横へ抜けるのを止める輪ゴム1本", "#7a4fc0", rope([(82.2,48.4,66), (35,58,66), (-35,58,66), (-82.2,48.4,66), (-82.2,38.6,66), (-34,30,66), (34,30,66), (82.2,38.6,66), (82.2,48.4,66)], .9), "phone"))
 DIM = [  # 始点, 終点, 文字
  [(-28.3,62,20.5),(27.3,62,20.5),"後ろのケースの幅 56"], [(31,16,0),(31,16,20.5),"ケース 20.5"],
  [(-23.1,35,60),(17.3,35,60),"紫の台の幅 40"], [(-28,35,0),(-28,35,56.7),"紫の台の高さ 57"], [(-60,29,5),(-60,184.5,5),"前後の車軸 約159"], [(-48,88.6,7),(48,88.6,7),"耳の穴 98"], [(-31.4,46,6),(-28.4,46,6),"棚とケースのすき間 2〜3"], [(-40.5,29,28),(40,29,28),"後輪の内側どうし 約80"],
  [(-54,29,-14),(-54,29,26),"タイヤ直径 40"], [(-25.8,93,33),(-25.8,148.6,33),"電池ボックス 56"], [(-31,121,0),(-31,121,31.7),"電池ボックス 31.7"], [(66,-10,-10),(66,229,-10),"全長 約244"], [(-55,8,28),(55,8,28),"全幅 約110"], [(20,54,0),(20,54,40.5),"銀の金具 40.5"]]
-INFO = {"床と側壁（一体）":"幅 約90、側壁の高さ 10〜17。床の高さは後ろ 約2.4、前のくぼみ 約-1","耳（穴つき）":"穴の間隔 約98。右の穴に黒い線が通っているので治具では使わない","後ろのケース":"幅55.6×奥行49、上面の高さ20.5。治具の前と後ろの板の下端が載る","モーターのカバー":"幅33×奥行22、高さ35.6。後ろ側は斜めで、2つ穴の台の垂直な面とV字になる（上で約7、下で0）",
+INFO = {"床と側壁（一体）":"幅 約90、側壁の高さ 10〜17。床の高さは後ろ 約2.4、前のくぼみ 約-1.5","耳（穴つき）":"穴の間隔 約98。右の穴に黒い線が通っているので治具では使わない","後ろのケース":"幅55.6×奥行49、上面の高さ20.5。治具の前と後ろの板の下端が載る","モーターのカバー":"幅33×奥行22、高さ35.6。後ろ側は斜めで、2つ穴の台の垂直な面とV字になる（上で約7、下で0）",
  "銀の金具":"コの字、幅26、上端40.5","2つ穴の台":"上面 幅40×奥行23、高さ48.8（後ろ）〜56.7（前）。スマホの後ろを支える","端子の接着剤":"左後ろは耳のすぐ内側、上端 約20。もう1か所は箱の前","電池ボックスのわきの低い箱":"上面の高さ約16","前の箱":"電池ボックス。幅51×奥行56、高さ28.5〜31.7。左後ろだけ張り出す","操舵の箱":"黒いつや有りの部分、高さ35","前のカバー":"幅 約74（ネジの耳まで）、高さ26、前は斜め",
- "ネジ台（前）":"左右の間隔59、上面約18。治具を共締めする","ネジ台（中）":"左右の間隔58、上面約25.5。治具を共締めする","前の張り出し板":"幅 約93、先端は後端から約244","歯車（形は推定）":"開口から見えるだけなので大きさは推定","ESP32 基板":"28×52、高さ 約41、9度斜め。固定なし","MX1508 赤い基板":"24×27。固定なしなので動かせる",
- "治具 v3.2":"溝は厚さ15×高さ85。電池ボックスの両わきに沿わせ、元のネジ4本で共締めする","後ろのモーター":"幅22×高さ19の平たい形","黒い線":"いちばん高い所 約63。よけられる"}
-page = r"""<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>86の車体と治具 v3.2</title><style>
+ "ネジ台（前）":"左右の間隔59、床から約21。治具を共締めする","ネジ台（中）":"左右の間隔58、上面約25.5。治具を共締めする","前の張り出し板":"幅 約93、先端は後端から約244","歯車（形は推定）":"開口から見えるだけなので大きさは推定","ESP32 基板":"28×52、高さ 約41、9度斜め。固定なし","MX1508 赤い基板":"24×27。固定なしなので動かせる",
+ "治具 v3.3":"溝は厚さ15×高さ85。電池ボックスの両わきに沿わせ、元のネジ4本で共締めする","後ろのモーター":"幅22×高さ19の平たい形","黒い線":"いちばん高い所 約63。よけられる"}
+page = r"""<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>86の車体と治具 v3.3</title><style>
 html,body{margin:0;height:100%;font:14px/1.5 "Yu Gothic UI","Yu Gothic",sans-serif;color:#20252b;background:#eef0f2;overflow:hidden}canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #bar{position:absolute;left:12px;right:12px;top:10px;display:flex;flex-wrap:wrap;gap:6px}button{font:inherit;padding:5px 12px;border:1px solid #b5bcc4;border-radius:5px;background:#fff;color:#20252b;cursor:pointer}button[aria-pressed=true]{background:#20252b;color:#fff;border-color:#20252b}
 #info{position:absolute;left:12px;bottom:10px;max-width:min(560px,90vw);background:#fff;padding:8px 12px;border-radius:5px;border:1px solid #cdd2d8}#lab div{position:absolute;transform:translate(-50%,-50%);background:#fff;border:1px solid #c0282d;color:#a01c21;padding:0 5px;border-radius:3px;font-size:12px;white-space:nowrap;pointer-events:none}</style>
@@ -67,12 +67,12 @@ c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);pt.set(e.pointerId,[e.clien
 c.onpointermove=e=>{const p=pt.get(e.pointerId);if(!p)return;const dx=e.clientX-p[0],dy=e.clientY-p[1];mv+=Math.abs(dx)+Math.abs(dy);if(pt.size==2){const q=[...pt].find(z=>z[0]!=e.pointerId)[1],l0=Math.hypot(p[0]-q[0],p[1]-q[1]),l1=Math.hypot(e.clientX-q[0],e.clientY-q[1]);dist=Math.min(1200,Math.max(60,dist*l0/l1))}else if(dn==2||e.shiftKey){const s=dist*tf*2/innerHeight;T=T.map((q,i)=>q-R[i]*dx*s+Up[i]*dy*s)}else{yaw+=dx*.008;pit=Math.max(-1.5,Math.min(1.55,pit+dy*.008))}p[0]=e.clientX;p[1]=e.clientY;draw()};
 c.onpointerup=e=>{pt.delete(e.pointerId);if(mv<5){sel=pick(e.clientX,e.clientY);if(sel){const s=sel.hi.map((q,i)=>(q-sel.lo[i]).toFixed(1));info.textContent=sel.n+'：'+(INFO[sel.n]||'')+'（外寸 幅'+s[0]+'×前後'+s[1]+'×高さ'+s[2]+'、下端'+sel.lo[2].toFixed(1)+'〜上端'+sel.hi[2].toFixed(1)+'）'}draw()}};c.onpointercancel=e=>pt.delete(e.pointerId);
 c.addEventListener('wheel',e=>{e.preventDefault();dist=Math.min(1200,Math.max(60,dist*Math.exp(e.deltaY*.001)));draw()},{passive:false});
-const bar=document.getElementById('bar');for(const[k,t]of[['dim','寸法'],['elec','基板と配線'],['mount','治具 v3.2'],['phone','スマホ']]){const b=document.createElement('button');b.textContent=t;b.setAttribute('aria-pressed',on[k]);b.onclick=()=>{on[k]=!on[k];b.setAttribute('aria-pressed',on[k]);draw()};b.id='b_'+k;bar.append(b)}
+const bar=document.getElementById('bar');for(const[k,t]of[['dim','寸法'],['elec','基板と配線'],['mount','治具 v3.3'],['phone','スマホ']]){const b=document.createElement('button');b.textContent=t;b.setAttribute('aria-pressed',on[k]);b.onclick=()=>{on[k]=!on[k];b.setAttribute('aria-pressed',on[k]);draw()};b.id='b_'+k;bar.append(b)}
 for(const[t,y,p]of[['上から',0,1.55],['右から',Math.PI/2,0.02],['後ろから',Math.PI,.15],['斜め',.72,.5]]){const b=document.createElement('button');b.textContent=t;b.onclick=()=>{yaw=y;pit=p;dist=430;T=[0,100,20];draw()};bar.append(b)}
 addEventListener('resize',draw);draw();
 </script></html>"""
 from build123d import import_step as _i
-_m = _i(str(H.parent/"rc_phone_mount_v3_2_solid.step")).solids()[0]; _b = _m.bounding_box().size
-INFO["治具 v3.2"] = f"{_b.X:.0f}×{_b.Y:.1f}×{_b.Z:.0f}、{_m.volume/1000:.1f}cm³、一体"
+_m = _i(str(H.parent/"rc_phone_mount_v3_3_solid.step")).solids()[0]; _b = _m.bounding_box().size
+INFO["治具 v3.3"] = f"{_b.X:.0f}×{_b.Y:.1f}×{_b.Z:.0f}、{_m.volume/1000:.1f}cm³、一体"
 for k, v in (("__DIM__", DIM), ("__INFO__", INFO), ("__D__", D)): page = page.replace(k, json.dumps(v, ensure_ascii=False))
 (H/"car_view.html").write_text(page, encoding="utf-8"); print(len(page))
