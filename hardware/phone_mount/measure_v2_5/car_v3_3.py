@@ -15,7 +15,8 @@ def parts():
         p["車軸"+n] = Pos(s*36, 29, 6)*Rot(0, 90, 0)*Cylinder(3.6, 9)
         p["軸受け"+n] = C.box(min(s*28.3, s*31.5), max(s*28.3, s*31.5), 22.6, 34.2, 0, 12.8)
     p["低い箱"] = D.lowbox(); p["接着剤"] = D.glue(); p["端子"] = D.term(); p["耳の穴の黒い線"] = D.earwire()
-    for k in ("床", "床のふちL", "床のふちR", "前の箱"): p.pop(k)
+    for k in ("床", "床のふちL", "床のふちR", "前の箱", "2つ穴の台（上）", "2つ穴の台（柱）"): p.pop(k)
     for n, x, y in (("L", -29.2, 146), ("R", 29, 145.8)): p["前ネジ台"+n] = D.post(x, y); p["前ネジ頭"+n] = D.screw(x, y, 18.1)
+    p["モーターのカバー"] = D.cover(); p["2つ穴の台"] = D.block()
     p["電池ボックス"] = D.fbox(); p["操舵の箱"] = D.servo()
     return {k: scale(v, by=K, about=(0, 0, 0)) for k, v in p.items()}   # 12/29の定規入りの真上の写真（1〜17cm）に合わせる
