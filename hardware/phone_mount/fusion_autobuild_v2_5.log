@@ -1,0 +1,30 @@
+BODY count=1 solid=True volume_cm3=115.759 size_mm=68.00,155.00,126.00 timeline=18 unhealthy=[]
+F3D True rc_phone_mount_v2_5.f3d 643036 bytes
+F3D True AE86_スマホ固定治具_v2.5_松田晴史_2527084.f3d 788225 bytes
+IMG model_01_iso_front True
+IMG model_02_iso_rear True
+IMG model_03_side True
+IMG model_04_front True
+IMG model_05_top True
+IMG model_06_below True
+BUILD_V2_5_SUCCESS
+BODY count=1 solid=True volume_cm3=130.951 size_mm=71.00,132.80,117.20 timeline=32 unhealthy=[]
+F3D True rc_phone_mount_v2_5.f3d 651495 bytes
+F3D True AE86_スマホ固定治具_v2.5_松田晴史_2527084.f3d 815707 bytes
+IMG model_01_iso_front True
+IMG model_02_iso_rear True
+IMG model_03_side True
+IMG model_04_front True
+IMG model_05_top True
+IMG model_06_below True
+BUILD_V2_5_SUCCESS
+BODY count=1 solid=True volume_cm3=131.953 size_mm=71.00,132.80,117.20 timeline=32 unhealthy=[]
+F3D True rc_phone_mount_v2_5.f3d 637649 bytes
+F3D True AE86_スマホ固定治具_v2.5_松田晴史_2527084.f3d 797712 bytes
+IMG model_01_iso_front True
+IMG model_02_iso_rear True
+IMG model_03_side True
+IMG model_04_front True
+IMG model_05_top True
+IMG model_06_below True
+BUILD_V2_5_SUCCESS
