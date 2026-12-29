@@ -1,0 +1,68 @@
+"""回せる3D（car_view.html）を作る。車体（car_detailed）＋治具 v2.6 ＋スマホの目安。外部の部品は読み込まない。"""
+import json, base64; from pathlib import Path
+import numpy as np
+from build123d import import_step, Pos, Box, fillet, Axis, GeomType
+H = Path(__file__).resolve().parent
+D = json.loads((H/"car_detailed_mesh.json").read_text(encoding="utf-8"))
+b64 = lambda a, t: base64.b64encode(np.array(a, t).tobytes()).decode()
+def pack(n, c, s, g):
+    v, t = s.tessellate(.06, .25); E = []
+    for e in s.edges():
+        k = 1 if e.geom_type == GeomType.LINE else 10; q = [tuple(e.position_at(j/k)) for j in range(k+1)]
+        for a, b in zip(q, q[1:]): E += [a, b]
+    return dict(n=n, c=c, g=g, v=b64([tuple(q) for q in v], "<f4"), i=b64(t, "<u4"), e=b64(E, "<f4"))
+HL = {"2つ穴の台": "#8d78d6", "ネジ台（前・前足が載る）": "#d2553b", "後ろのケース": "#5f86ad"}   # 治具が触れる・頼る所だけ色を付ける
+LIGHT = {"#33383f": "#7d8691", "#3b4149": "#8a939e", "#3f4650": "#7d8691", "#4a525d": "#98a1ac", "#565f6b": "#98a1ac", "#3e454e": "#8b94a0", "#464e58": "#939ca7", "#4f5864": "#a0a9b4", "#3a4048": "#858e99", "#4b535e": "#a7afb9", "#26282b": "#4a4e54"}
+for d in D: d["g"] = "car"; d["c"] = HL.get(d["n"], LIGHT.get(d["c"], d["c"]))
+D.append(pack("治具 v2.6", "#ff8a1f", import_step(str(H.parent/"rc_phone_mount_v2_6_solid.step")).solids()[0], "mount"))
+ph = Box(162.3, 7.9, 77.2); ph = fillet(ph.edges().filter_by(Axis.Y), 6); D.append(pack("スマホ Note 10+（ケースなし162.3×77.2×7.9）", "#79c7ff", Pos(0, 50-3.95, 42+38.6)*ph, "phone"))
+DIM = [  # 始点, 終点, 文字
+ [(-29.2,146,24),(29,146,24),"前のネジ台の間隔 58"], [(36,146,0),(36,146,17.8),"ネジ台 17.8"], [(-28.3,62,20.5),(27.3,62,20.5),"後ろのケースの幅 56"], [(31,16,0),(31,16,20.5),"ケース 20.5"],
+ [(-23.1,35,60),(17.3,35,60),"紫の台の幅 40"], [(-28,35,0),(-28,35,56.7),"紫の台の高さ 57"], [(-60,29,5),(-60,184.5,5),"前後の車軸 約155"], [(-48,88.6,7),(48,88.6,7),"耳の穴 96"],
+ [(-54,29,-14),(-54,29,26),"タイヤ直径 40"], [(-25.8,93,33),(-25.8,148.6,33),"前の箱 56"], [(-31,121,0),(-31,121,31.7),"前の箱 31.7"], [(66,-10,-10),(66,229,-10),"全長 約239"], [(-55,8,28),(55,8,28),"全幅 約110"], [(20,54,0),(20,54,40.5),"銀の金具 40.5"]]
+INFO = {"床と側壁（一体）":"幅 約90、側壁の高さ 10〜17（場所で変わる）","耳（穴つき）":"穴の間隔 96、高さ 6、直径 約3.4","後ろのケース":"幅55.6×奥行49、上面の高さ20.5。治具の後ろの足が載る","モーターのカバー":"幅33×奥行22、高さ35.6。後ろ側は斜め",
+ "銀の金具":"コの字、幅26、上端40.5","2つ穴の台":"上面 幅40×奥行23、高さ48.8（後ろ）〜56.7（前）。スマホの後ろを支える","前の箱":"幅51×奥行56、高さ28.5〜31.7。左後ろだけ張り出す","操舵の箱":"黒いつや有りの部分、高さ35","前のカバー":"幅 約74（ネジの耳まで）、高さ26、前は斜め",
+ "ネジ台（前・前足が載る）":"左右の間隔58、上面17.8。治具の前の足が載る","ネジ台（中）":"左右の間隔56.5、上面25","前の張り出し板":"幅 約93、先端は後端から約239","歯車（形は推定）":"開口から見えるだけなので大きさは推定","ESP32 基板":"28×52、高さ 約41、9度斜め。固定なし","MX1508 赤い基板":"24×27。固定なしなので動かせる",
+ "治具 v2.6":"71×110.8×76.2、45.1cm³、一体","後ろのモーター":"幅22×高さ19の平たい形","黒い線":"いちばん高い所 約63。よけられる"}
+page = r"""<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>86の車体と治具 v2.6</title><style>
+html,body{margin:0;height:100%;font:14px/1.5 "Yu Gothic UI","Yu Gothic",sans-serif;color:#20252b;background:#eef0f2;overflow:hidden}canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#bar{position:absolute;left:12px;right:12px;top:10px;display:flex;flex-wrap:wrap;gap:6px}button{font:inherit;padding:5px 12px;border:1px solid #b5bcc4;border-radius:5px;background:#fff;color:#20252b;cursor:pointer}button[aria-pressed=true]{background:#20252b;color:#fff;border-color:#20252b}
+#info{position:absolute;left:12px;bottom:10px;max-width:min(560px,90vw);background:#fff;padding:8px 12px;border-radius:5px;border:1px solid #cdd2d8}#lab div{position:absolute;transform:translate(-50%,-50%);background:#fff;border:1px solid #c0282d;color:#a01c21;padding:0 5px;border-radius:3px;font-size:12px;white-space:nowrap;pointer-events:none}</style>
+<canvas id="c"></canvas><canvas id="o" style="pointer-events:none"></canvas><div id="lab"></div><div id="bar"></div><div id="info">部品を押すと、名前と寸法が出ます。ドラッグで回転、ホイールで拡大、右ドラッグで移動。単位mm、高さは車体の底が0。写真からの計測で誤差は±1〜2mmの見込み。</div>
+<script>
+const D=__D__,DIM=__DIM__,INFO=__INFO__;
+const c=document.getElementById('c'),o=document.getElementById('o'),x2=o.getContext('2d'),gl=c.getContext('webgl2',{antialias:true,preserveDrawingBuffer:true}),info=document.getElementById('info'),lab=document.getElementById('lab');
+const bytes=s=>Uint8Array.from(atob(s),q=>q.charCodeAt(0)).buffer;
+const S=(t,s)=>{const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(h);return h};
+const P=gl.createProgram();gl.attachShader(P,S(gl.VERTEX_SHADER,`#version 300 es
+in vec3 p;uniform mat4 M;uniform float z;out vec3 w;void main(){w=p;gl_Position=M*vec4(p,1);gl_Position.z-=z*gl_Position.w;}`));
+gl.attachShader(P,S(gl.FRAGMENT_SHADER,`#version 300 es
+precision highp float;in vec3 w;uniform vec4 k;uniform vec3 e;uniform int m;out vec4 f;void main(){if(m>0){f=k;return;}vec3 n=normalize(cross(dFdx(w),dFdy(w)));vec3 v=normalize(e-w);if(dot(n,v)<0.)n=-n;
+float l=.42+.42*max(dot(n,normalize(vec3(.35,-.25,.9))),0.)+.28*max(dot(n,v),0.);f=vec4(k.rgb*l*k.a,k.a);}`));gl.linkProgram(P);gl.useProgram(P);
+const U=n=>gl.getUniformLocation(P,n),uM=U('M'),uk=U('k'),ue=U('e'),um=U('m'),uz=U('z'),ap=gl.getAttribLocation(P,'p');gl.enableVertexAttribArray(ap);
+const buf=(t,a)=>{const b=gl.createBuffer();gl.bindBuffer(t,b);gl.bufferData(t,a,gl.STATIC_DRAW);return b};
+for(const d of D){const v=new Float32Array(bytes(d.v)),i=new Uint32Array(bytes(d.i)),e=new Float32Array(bytes(d.e));d.V=v;d.I=i;d.bv=buf(gl.ARRAY_BUFFER,v);d.bi=buf(gl.ELEMENT_ARRAY_BUFFER,i);d.be=buf(gl.ARRAY_BUFFER,e);d.ne=e.length/3;d.k=[1,3,5].map(q=>parseInt(d.c.substr(q,2),16)/255);d.lo=[1e9,1e9,1e9];d.hi=[-1e9,-1e9,-1e9];for(let q=0;q<v.length;q++){const a=q%3;d.lo[a]=Math.min(d.lo[a],v[q]);d.hi[a]=Math.max(d.hi[a],v[q])}}
+let yaw=.72,pit=.5,dist=430,T=[0,100,20],sel=null;const on={car:true,elec:true,mount:false,phone:false,dim:true};
+const EL=/ESP32|MX1508|赤い線|黒い線/,show=d=>d.g!='car'?on[d.g]:on.car&&(on.elec||!EL.test(d.n));
+const sub=(a,b)=>a.map((q,i)=>q-b[i]),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],nm=a=>{const l=Math.hypot(...a);return a.map(q=>q/l)};
+let M,eye,R,Up,F,W,Hh;const tf=.36;
+function cam(){F=[-Math.cos(pit)*Math.sin(yaw),-Math.cos(pit)*Math.cos(yaw),-Math.sin(pit)];const k=Math.max(.85,.95*innerHeight/innerWidth);eye=T.map((q,i)=>q-F[i]*dist*k);R=nm(cr(F,[0,0,1]));Up=cr(R,F);const a=W/Hh,n=20,f=3000,z=[(f+n)/(f-n),2*f*n/(f-n)];M=[];for(let i=0;i<3;i++)M.push(R[i]/tf/a,Up[i]/tf,F[i]*z[0],F[i]);M.push(-dot(R,eye)/tf/a,-dot(Up,eye)/tf,-dot(F,eye)*z[0]-z[1],-dot(F,eye))}
+const proj=p=>{const d=sub(p,eye),w=dot(d,F);return[(dot(d,R)/w/tf/(W/Hh)+1)/2*innerWidth,(1-dot(d,Up)/w/tf)/2*innerHeight]};
+function draw(){const r=Math.min(devicePixelRatio||1,2);W=innerWidth*r;Hh=innerHeight*r;for(const q of[c,o]){if(q.width!=W|0||q.height!=Hh|0){q.width=W;q.height=Hh}}cam();gl.viewport(0,0,W,Hh);gl.clearColor(.93,.94,.95,1);gl.clear(16640);gl.enable(gl.DEPTH_TEST);gl.uniformMatrix4fv(uM,false,M);gl.uniform3fv(ue,eye);
+for(const pass of[0,1]){for(const d of D){if(!show(d)||(d.g=='phone')!=(pass==1))continue;const a=pass?.38:1;if(pass){gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false)}
+gl.uniform1i(um,0);gl.uniform1f(uz,0);const k=d==sel?[1,.85,.2]:d.k;gl.uniform4f(uk,...k,a);gl.bindBuffer(gl.ARRAY_BUFFER,d.bv);gl.vertexAttribPointer(ap,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,d.bi);gl.drawElements(gl.TRIANGLES,d.I.length,gl.UNSIGNED_INT,0);
+if(!/タイヤ|線/.test(d.n)){gl.uniform1i(um,1);gl.uniform1f(uz,.0004);gl.uniform4f(uk,.1,.12,.15,1);gl.bindBuffer(gl.ARRAY_BUFFER,d.be);gl.vertexAttribPointer(ap,3,gl.FLOAT,false,0,0);gl.drawArrays(gl.LINES,0,d.ne)}}gl.disable(gl.BLEND);gl.depthMask(true)}
+x2.setTransform(r,0,0,r,0,0);x2.clearRect(0,0,innerWidth,innerHeight);lab.replaceChildren();if(on.dim){x2.strokeStyle='#c0282d';x2.lineWidth=1.6;const used=[];for(const[a,b,t]of DIM){const vert=a[2]!=b[2],ap=Math.abs(pit);if(ap>1?vert:ap<.3?!vert||Math.abs(Math.cos(yaw))>.5&&!/紫|ケース|タイヤ/.test(t):!/全長|全幅|車軸|紫の台の高さ/.test(t))continue;const p=proj(a),q=proj(b),u=Math.atan2(q[1]-p[1],q[0]-p[0]);x2.beginPath();x2.moveTo(...p);x2.lineTo(...q);for(const[s,g]of[[p,1],[q,-1]])for(const h of[.4,-.4]){x2.moveTo(...s);x2.lineTo(s[0]+g*8*Math.cos(u+h),s[1]+g*8*Math.sin(u+h))}x2.stroke();const e=document.createElement('div');e.textContent=t;let ex=(p[0]+q[0])/2,ey=(p[1]+q[1])/2-(vert?Math.abs(p[1]-q[1])/2+11:0);while(used.some(z=>Math.abs(z[0]-ex)<(z[2]+t.length*13)/2&&Math.abs(z[1]-ey)<19))ey-=vert?20:-20;used.push([ex,ey,t.length*13]);e.style.left=ex+'px';e.style.top=ey+'px';lab.append(e)}}}
+function pick(mx,my){const a=(mx/innerWidth*2-1)*tf*W/Hh,b=(1-my/innerHeight*2)*tf,r=nm(F.map((q,i)=>q+R[i]*a+Up[i]*b));let best=1e9,hit=null;for(const d of D){if(!show(d))continue;let t0=0,t1=1e9;for(let i=0;i<3;i++){const p=(d.lo[i]-eye[i])/r[i],q=(d.hi[i]-eye[i])/r[i];t0=Math.max(t0,Math.min(p,q));t1=Math.min(t1,Math.max(p,q))}if(t0>t1||t0>best)continue;
+const V=d.V,I=d.I;for(let i=0;i<I.length;i+=3){const g=j=>[V[3*I[i+j]],V[3*I[i+j]+1],V[3*I[i+j]+2]],A=g(0),e1=sub(g(1),A),e2=sub(g(2),A),h=cr(r,e2),k=dot(e1,h);if(Math.abs(k)<1e-9)continue;const s=sub(eye,A),u=dot(s,h)/k;if(u<0||u>1)continue;const q=cr(s,e1),v=dot(r,q)/k;if(v<0||u+v>1)continue;const t=dot(e2,q)/k;if(t>1&&t<best){best=t;hit=d}}}return hit}
+let dn=null,mv=0;const pt=new Map();c.oncontextmenu=e=>e.preventDefault();
+c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);pt.set(e.pointerId,[e.clientX,e.clientY]);dn=e.button;mv=0};
+c.onpointermove=e=>{const p=pt.get(e.pointerId);if(!p)return;const dx=e.clientX-p[0],dy=e.clientY-p[1];mv+=Math.abs(dx)+Math.abs(dy);if(pt.size==2){const q=[...pt].find(z=>z[0]!=e.pointerId)[1],l0=Math.hypot(p[0]-q[0],p[1]-q[1]),l1=Math.hypot(e.clientX-q[0],e.clientY-q[1]);dist=Math.min(1200,Math.max(60,dist*l0/l1))}else if(dn==2||e.shiftKey){const s=dist*tf*2/innerHeight;T=T.map((q,i)=>q-R[i]*dx*s+Up[i]*dy*s)}else{yaw+=dx*.008;pit=Math.max(-1.5,Math.min(1.55,pit+dy*.008))}p[0]=e.clientX;p[1]=e.clientY;draw()};
+c.onpointerup=e=>{pt.delete(e.pointerId);if(mv<5){sel=pick(e.clientX,e.clientY);if(sel){const s=sel.hi.map((q,i)=>(q-sel.lo[i]).toFixed(1));info.textContent=sel.n+'：'+(INFO[sel.n]||'')+'（外寸 幅'+s[0]+'×前後'+s[1]+'×高さ'+s[2]+'、下端'+sel.lo[2].toFixed(1)+'〜上端'+sel.hi[2].toFixed(1)+'）'}draw()}};c.onpointercancel=e=>pt.delete(e.pointerId);
+c.addEventListener('wheel',e=>{e.preventDefault();dist=Math.min(1200,Math.max(60,dist*Math.exp(e.deltaY*.001)));draw()},{passive:false});
+const bar=document.getElementById('bar');for(const[k,t]of[['dim','寸法'],['elec','基板と配線'],['mount','治具 v2.6'],['phone','スマホ']]){const b=document.createElement('button');b.textContent=t;b.setAttribute('aria-pressed',on[k]);b.onclick=()=>{on[k]=!on[k];b.setAttribute('aria-pressed',on[k]);draw()};b.id='b_'+k;bar.append(b)}
+for(const[t,y,p]of[['上から',0,1.55],['右から',Math.PI/2,0.02],['後ろから',Math.PI,.15],['斜め',.72,.5]]){const b=document.createElement('button');b.textContent=t;b.onclick=()=>{yaw=y;pit=p;dist=430;T=[0,100,20];draw()};bar.append(b)}
+addEventListener('resize',draw);draw();
+</script></html>"""
+for k, v in (("__DIM__", DIM), ("__INFO__", INFO), ("__D__", D)): page = page.replace(k, json.dumps(v, ensure_ascii=False))
+(H/"car_view.html").write_text(page, encoding="utf-8"); print(len(page))
