@@ -26,17 +26,21 @@ def vox(m):
             z = (a[:,2]+u*(b[:,2]-a[:,2])+w*(c[:,2]-a[:,2]))[(u>=0)&(w>=0)&(u+w<=1)]
             V[i,j] = (z[None]>zc[:,None]).sum(1)%2==1
     return V, lo
-def solve(m, top, name, ys=((29,39),(52,62)), z0=50):
+def solve(m, top, name, ys=((29,39),(52,62)), z0=50, feet=None):
     K0, X = ke(); V, lo = vox(m); el = np.argwhere(V); c = (X+1)//2; N = np.array(V.shape)+1
     ids = ((el[:,None]+c[None])@np.array([N[1]*N[2],N[2],1])); un, inv = np.unique(ids,return_inverse=True); inv = inv.reshape(ids.shape)
     P = np.c_[un//(N[1]*N[2]),un//N[2]%N[1],un%N[2]]*h+lo; D = (inv[:,:,None]*3+np.arange(3)).reshape(len(el),24)
     K = sp.csr_matrix((np.tile(K0.ravel(),len(el)),(np.repeat(D,24,1).ravel(),np.tile(D,(1,24)).ravel())),shape=(3*len(un),)*2)
-    foot = ((P[:,1]>136)&(P[:,2]<18.6))|((P[:,1]<68)&(P[:,2]<21.1)); post = (np.abs(P[:,0])>(19 if top>100 else 27))&(P[:,2]>z0)&(P[:,2]<top)&np.logical_or.reduce([(P[:,1]>a)&(P[:,1]<b) for a,b in ys])
+    foot = ((P[:,1]>136)&(P[:,2]<18.6))|((P[:,1]<68)&(P[:,2]<21.1))
+    if feet: foot = feet(P)
+    post = (np.abs(P[:,0])>(19 if top>100 else 27))&(P[:,2]>z0)&(P[:,2]<top)&np.logical_or.reduce([(P[:,1]>a)&(P[:,1]<b) for a,b in ys])
     free = np.ones(3*len(un),bool); free[np.repeat(foot,3)] = 0; A = K[free][:,free]; J = sp.diags(1/A.diagonal()); out = []
     for ax,nm in ((1,"前へ3G"),(0,"横へ3G")):
         F = np.zeros((len(un),3)); F[post,ax] = .25*9.81*3/post.sum(); u = np.zeros(3*len(un)); x,info = cg(A,F.ravel()[free],M=J,rtol=1e-6,maxiter=20000); assert info==0; u[free] = x; u = u.reshape(-1,3)
         q = u.ravel()[D]; B = K0; k = .25*9.81*3/abs(u[post,ax].mean()); out.append(f"{nm} 柱の先 {np.abs(u[P[:,2]>top-3,ax]).max():.3f}mm 固有振動の目安 {np.sqrt(k*1000/.25)/6.283:.0f}Hz")
     print(name,"体積 %.1fcm3"%(m.volume/1000),"要素",len(el),"接地節点",int(foot.sum()),"|"," / ".join(out),flush=True)
 if __name__ == "__main__":
-    if "v2_7" in sys.argv[1]: solve(trimesh.load_mesh(sys.argv[1]),122.,"v2.7",((48,58),),44)
+    if "v2_8" in sys.argv[1]:   # 足：耳の板の上とケースの上（後ろの足は床から浮くので数えない）
+        solve(trimesh.load_mesh(sys.argv[1]),122.,"v2.8",((48,55),),44,lambda P: ((P[:,1]>80)&(P[:,2]<8.1))|((P[:,1]>30)&(P[:,1]<56)&(P[:,2]<21.1)))
+    elif "v2_7" in sys.argv[1]: solve(trimesh.load_mesh(sys.argv[1]),122.,"v2.7",((48,58),),44)
     else: solve(trimesh.load_mesh(sys.argv[1]),94.,"v2.6",((49,59),),44)
