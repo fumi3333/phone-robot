@@ -40,7 +40,9 @@ def solve(m, top, name, ys=((29,39),(52,62)), z0=50, feet=None):
         q = u.ravel()[D]; B = K0; k = .25*9.81*3/abs(u[post,ax].mean()); out.append(f"{nm} 柱の先 {np.abs(u[P[:,2]>top-3,ax]).max():.3f}mm 固有振動の目安 {np.sqrt(k*1000/.25)/6.283:.0f}Hz")
     print(name,"体積 %.1fcm3"%(m.volume/1000),"要素",len(el),"接地節点",int(foot.sum()),"|"," / ".join(out),flush=True)
 if __name__ == "__main__":
-    if "v3_0" in sys.argv[1]:   # 足：床の4か所とケースの上
+    if "v3_1" in sys.argv[1]:   # 足：後ろの床の溝・平らな床・前のくぼみとケースの上
+        solve(trimesh.load_mesh(sys.argv[1]),122.,"v3.1",((48,55),),44,lambda P: ((P[:,1]>136)&(P[:,2]<.6))|((P[:,1]<72)&(P[:,2]<3.6))|((P[:,1]>30)&(P[:,1]<56)&(P[:,2]<21.1)))
+    elif "v3_0" in sys.argv[1]:   # 足：床の4か所とケースの上
         solve(trimesh.load_mesh(sys.argv[1]),122.,"v3.0",((48,55),),44,lambda P: ((P[:,1]>55)&(P[:,2]<0.6))|((P[:,1]>30)&(P[:,1]<56)&(P[:,2]<21.1)))
     elif "v2_8" in sys.argv[1] or "v2_9" in sys.argv[1]:   # 足：耳の板の上とケースの上（後ろの足は床から浮くので数えない）
         solve(trimesh.load_mesh(sys.argv[1]),122.,"v2.9" if "v2_9" in sys.argv[1] else "v2.8",((48,55),),44,lambda P: ((P[:,1]>80)&(P[:,2]<8.1))|((P[:,1]>30)&(P[:,1]<56)&(P[:,2]<21.1)))

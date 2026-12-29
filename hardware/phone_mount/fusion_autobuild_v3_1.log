@@ -1,0 +1,10 @@
+BODY count=1 solid=True volume_cm3=64.564 size_mm=82.00,140.00,130.00 timeline=42 unhealthy=[]
+F3D True rc_phone_mount_v3_1.f3d 548871 bytes
+F3D True AE86_スマホ固定治具_v3.1_松田晴史_2527084.f3d 683079 bytes
+IMG model_01_iso_front True
+IMG model_02_iso_rear True
+IMG model_03_side True
+IMG model_04_front True
+IMG model_05_top True
+IMG model_06_below True
+BUILD_V3_1_SUCCESS
