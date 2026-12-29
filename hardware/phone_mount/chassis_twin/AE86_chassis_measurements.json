@@ -1,0 +1,148 @@
+{
+  "meta": {
+    "name": "AE86 (Jozen 1/16) Chassis Digital Twin",
+    "origin": "X=0 center, Y=0 rear bumper tip, Z=0 chassis bottom (desk ground Z=-13.0)",
+    "calibration": "side_R=3.83 px/mm (ruler & phi40 tire match 0.2%), rear=3.50 px/mm",
+    "accuracy_note": "実測=±0.5mm / 写真校正=±2〜3mm / 推定=形状近似"
+  },
+  "chassis": {
+    "total_length": {
+      "mm": 204.4,
+      "src": "写真校正"
+    },
+    "wheelbase": {
+      "mm": 148.0,
+      "src": "写真校正"
+    },
+    "rear_axle_y": {
+      "mm": 29.5,
+      "src": "写真校正"
+    },
+    "front_axle_y": {
+      "mm": 177.5,
+      "src": "写真校正"
+    },
+    "ground_to_bottom": {
+      "mm": 13.0,
+      "src": "実測"
+    },
+    "ground_to_axle": {
+      "mm": 20.0,
+      "src": "実測"
+    },
+    "tire_diameter": {
+      "mm": 40.0,
+      "src": "実測"
+    },
+    "tire_width": {
+      "mm": 19.4,
+      "src": "写真校正"
+    },
+    "total_width_outer_tires": {
+      "mm": 113.7,
+      "src": "写真校正"
+    },
+    "inner_tire_gap": {
+      "mm": 74.9,
+      "src": "写真校正"
+    },
+    "rear_bumper_width": {
+      "mm": 100.6,
+      "src": "写真校正"
+    },
+    "side_wall_rail_top_z": {
+      "mm": 20.2,
+      "src": "写真校正"
+    }
+  },
+  "rear_assembly": {
+    "motor_box_width": {
+      "mm": 62.0,
+      "src": "写真校正"
+    },
+    "motor_box_y0": {
+      "mm": 16.0,
+      "src": "写真校正"
+    },
+    "motor_box_y1": {
+      "mm": 62.1,
+      "src": "写真校正"
+    },
+    "motor_box_top_z": {
+      "mm": 45.2,
+      "src": "写真校正"
+    },
+    "block_2hole_y0": {
+      "mm": 16.4,
+      "src": "写真校正"
+    },
+    "block_2hole_y1": {
+      "mm": 32.1,
+      "src": "写真校正"
+    },
+    "block_2hole_base_width": {
+      "mm": 34.3,
+      "src": "写真校正"
+    },
+    "block_2hole_top_width": {
+      "mm": 45.1,
+      "src": "写真校正"
+    },
+    "block_2hole_top_z_user": {
+      "mm": 65.0,
+      "src": "実測"
+    },
+    "block_2hole_top_z_photo": {
+      "mm": 56.7,
+      "src": "写真校正"
+    }
+  },
+  "electronics": {
+    "esp32_y0": {
+      "mm": 98.7,
+      "src": "写真校正"
+    },
+    "esp32_y1": {
+      "mm": 135.2,
+      "src": "写真校正"
+    },
+    "esp32_width": {
+      "mm": 28.0,
+      "src": "一般仕様"
+    },
+    "esp32_top_z": {
+      "mm": 44.2,
+      "src": "写真校正"
+    },
+    "red_driver_y": {
+      "mm": 85.6,
+      "src": "写真校正"
+    },
+    "red_driver_top_z": {
+      "mm": 54.9,
+      "src": "写真校正"
+    },
+    "wire_loop_highest_z": {
+      "mm": 60.4,
+      "src": "写真校正"
+    }
+  },
+  "front_assembly": {
+    "flat_ledge_y0": {
+      "mm": 144.4,
+      "src": "写真校正"
+    },
+    "flat_ledge_y1": {
+      "mm": 160.1,
+      "src": "写真校正"
+    },
+    "flat_ledge_top_z": {
+      "mm": 28.0,
+      "src": "写真校正"
+    },
+    "steering_deck_width": {
+      "mm": 68.0,
+      "src": "推定"
+    }
+  }
+}
