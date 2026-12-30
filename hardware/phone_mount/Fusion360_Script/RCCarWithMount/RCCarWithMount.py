@@ -14,13 +14,13 @@ def run(context):
     try:
         app = adsk.core.Application.get()
         im = app.importManager
-        im.importToNewDocument(im.createSTEPImportOptions(os.path.join(OUT, "AE86_car_and_mount_v3_7.step")))
+        im.importToNewDocument(im.createSTEPImportOptions(os.path.join(OUT, "AE86_car_and_mount_v3_8.step")))
         design = adsk.fusion.Design.cast(app.activeProduct)
         root = design.rootComponent
         n = root.bRepBodies.count + sum(o.component.bRepBodies.count for o in root.allOccurrences)
         b = root.boundingBox
         log("OCC %d BODY %d size_mm %.1f,%.1f,%.1f" % (root.allOccurrences.count, n, *[(getattr(b.maxPoint, a) - getattr(b.minPoint, a)) * 10 for a in "xyz"]))
-        p = os.path.join(OUT, "AE86_車体と治具_v3.7_松田晴史_2527084.f3d")
+        p = os.path.join(OUT, "AE86_車体と治具_v3.8_松田晴史_2527084.f3d")
         ok = design.exportManager.execute(design.exportManager.createFusionArchiveExportOptions(p))
         log("F3D %s %d bytes" % (ok, os.path.getsize(p)))
         vp = app.activeViewport
@@ -31,7 +31,7 @@ def run(context):
         cam.isFitView = True
         vp.camera = cam
         vp.refresh()
-        log("IMG %s" % vp.saveAsImageFile(os.path.join(OUT, "screenshots_v3_7", "car_and_mount.png"), 1600, 1100))
+        log("IMG %s" % vp.saveAsImageFile(os.path.join(OUT, "screenshots_v3_8", "car_and_mount.png"), 1600, 1100))
         log("SUCCESS")
     except Exception:
         log("ERROR\n" + traceback.format_exc())

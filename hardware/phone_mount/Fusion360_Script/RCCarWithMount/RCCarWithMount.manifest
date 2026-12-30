@@ -3,7 +3,7 @@
 	"type":	"script",
 	"author":	"ZAX / phone-robot",
 	"description":	{
-		"":	"AE86 (1/16) Car body and mount v3.7 - import STEP, export f3d"
+		"":	"AE86 (1/16) Car body and mount v3.8 - import STEP, export f3d"
 	},
 	"supportedOS":	"windows|mac",
 	"editEnabled":	true

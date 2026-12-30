@@ -1,0 +1,10 @@
+{
+	"autodeskProduct":	"Fusion360",
+	"type":	"script",
+	"author":	"ZAX / phone-robot",
+	"description":	{
+		"":	"AE86 (1/16) Smartphone Mount v3.8 - Parametric Monoblock Solid Generator"
+	},
+	"supportedOS":	"windows|mac",
+	"editEnabled":	true
+}
