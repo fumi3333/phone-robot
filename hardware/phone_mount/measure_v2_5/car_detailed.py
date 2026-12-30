@@ -173,6 +173,13 @@ def wires():
          ((28,86,42),(16,87,48),(2,82,46),(3,77,39),(8,74.5,31))]
     out = {}
     out["赤い線"] = Compound(children=[wire(1.15,*p) for p in R]); out["黒い線"] = Compound(children=[wire(1.0,*p) for p in B]); return out
+def cable(G, d=4.0):   # 治具 v3.7 の突起に、太さ d のケーブルを横2列×縦3段で巻いた形（見た目と当たりの確認用）
+    o = []
+    for j in range(2):
+        for k in range(3):
+            e = [d*(j+q)+.05 for q in (0, .98)]; z = G.ARM_TOP+1.6+d*k; f = lambda v: vfil(box(G.HOOK_X0-v,G.HOOK_X1+v,G.HOOK_A-v,G.HOOK_B+v,z,z+d*.98),max(v,.3))
+            o.append(f(e[1])-f(e[0]))
+    return Compound(children=o)
 def model():
     t = tub(); cut = lambda a,b: t&box(-70,70,a,b,-20,40)
     m = [("後ろの床",cut(-20,52),"#33383f"),("まん中の床",cut(52,84.5),"#33383f"),("わきの枠",cut(84.5,137),"#33383f"),("前のくぼみの床",cut(137,151.5),"#33383f"),("前の四角いへこみ",cut(151.5,180),"#33383f"),("耳（穴つき）",ears(),"#3b4149"),("後ろのケース",case(),"#3f4650"),("モーターのカバー",cover(),"#4a525d"),

@@ -40,8 +40,8 @@ def solve(m, top, name, ys=((29,39),(52,62)), z0=50, feet=None):
         q = u.ravel()[D]; B = K0; k = .25*9.81*3/abs(u[post,ax].mean()); out.append(f"{nm} 柱の先 {np.abs(u[P[:,2]>top-3,ax]).max():.3f}mm 固有振動の目安 {np.sqrt(k*1000/.25)/6.283:.0f}Hz")
     print(name,"体積 %.1fcm3"%(m.volume/1000),"要素",len(el),"接地節点",int(foot.sum()),"|"," / ".join(out),flush=True)
 if __name__ == "__main__":
-    if "v3_6" in sys.argv[1]:   # ネジで止めないので、固定するのは床の足とケースの上だけ（テープで浮かない前提）
-        solve(trimesh.load_mesh(sys.argv[1]),121.,"v3.6",((49,66),),44,lambda P: ((P[:,1]>146)&(P[:,2]<20.6)&(np.abs(P[:,0])<34))|((P[:,1]<72)&(P[:,2]<3.6))|((P[:,1]>28)&(P[:,1]<66)&(P[:,2]<21.6)))
+    if "v3_6" in sys.argv[1] or "v3_7" in sys.argv[1]:   # ネジで止めないので、固定するのは床の足とケースの上だけ（テープで浮かない前提）
+        solve(trimesh.load_mesh(sys.argv[1]),121.,"v3.7" if "v3_7" in sys.argv[1] else "v3.6",((49,66),),44,lambda P: ((P[:,1]>146)&(P[:,2]<20.6)&(np.abs(P[:,0])<34))|((P[:,1]<72)&(P[:,2]<3.6))|((P[:,1]>28)&(P[:,1]<66)&(P[:,2]<21.6)))
     elif ("v3_4" in sys.argv[1] or "v3_5" in sys.argv[1]):   # 足は v3.3 と同じ。力は前の板の柱（溝の斜めの面）へ
         solve(trimesh.load_mesh(sys.argv[1]),121.,"v3.5" if "v3_5" in sys.argv[1] else "v3.4",((49,66),),44,lambda P: ((P[:,1]>146)&(P[:,2]>18)&(P[:,2]<22.1)&(np.abs(P[:,0])<34))|((P[:,1]>136)&(P[:,2]<.6))|((P[:,1]>108)&(P[:,1]<121)&(P[:,2]>24)&(P[:,2]<28.1)&(np.abs(P[:,0])<34))|((P[:,1]<72)&(P[:,2]<3.6))|((P[:,1]>28)&(P[:,1]<66)&(P[:,2]<21.6)))
     elif "v3_3" in sys.argv[1]:   # 足：ネジ4か所・床の6か所・ケースの上
