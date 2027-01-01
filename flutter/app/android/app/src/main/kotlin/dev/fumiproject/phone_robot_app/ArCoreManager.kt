@@ -75,10 +75,14 @@ class ArCoreManager(
         private const val TAG = "ArCoreManager"
         private const val CAMERA_REQUEST_CODE = 0xA001
         private const val RAY_COUNT = 21
-        private const val FRAME_INTERVAL_MS = 33L
-        private const val POSE_INTERVAL_MS = 33L
-        private const val PREVIEW_INTERVAL_MS = 100L
-        private const val DEPTH_INTERVAL_MS = 80L
+        private const val FRAME_INTERVAL_MS = 50L
+        private const val POSE_INTERVAL_MS = 50L
+        private const val PREVIEW_INTERVAL_MS = 125L
+        private const val DEPTH_INTERVAL_MS = 100L
+        private const val IDLE_FRAME_INTERVAL_MS = 150L
+        private const val IDLE_POSE_INTERVAL_MS = 150L
+        private const val IDLE_PREVIEW_INTERVAL_MS = 350L
+        private const val IDLE_DEPTH_INTERVAL_MS = 400L
         private const val THERMAL_PREVIEW_INTERVAL_MS = 250L
         private const val THERMAL_DEPTH_INTERVAL_MS = 300L
         private const val FALLBACK_INTERVAL_MS = 1000L
@@ -91,6 +95,7 @@ class ArCoreManager(
     private var worker: HandlerThread? = null
 
     @Volatile private var depthSupported = false
+    @Volatile private var idlePowerMode = true
     private var originPose: Pose? = null
     private var lastTracking: String = ""
     private var lastDepthAt: Long = 0L
@@ -159,6 +164,10 @@ class ArCoreManager(
         } else {
             result.error("camera_permission", "カメラ権限が許可されませんでした", null)
         }
+    }
+
+    fun setPowerMode(mode: String) {
+        idlePowerMode = mode != "active"
     }
 
     fun getCameraTextureId(): Long {
@@ -241,7 +250,7 @@ class ArCoreManager(
             depthSupported = s.isDepthModeSupported(Config.DepthMode.AUTOMATIC)
             config.depthMode =
                 if (depthSupported) Config.DepthMode.AUTOMATIC else Config.DepthMode.DISABLED
-            config.focusMode = Config.FocusMode.AUTO
+            config.focusMode = Config.FocusMode.FIXED
             config.updateMode = Config.UpdateMode.LATEST_CAMERA_IMAGE
             s.configure(config)
             session = s
@@ -459,8 +468,11 @@ class ArCoreManager(
                 } catch (_: Exception) {
                     // テクスチャ更新失敗は次フレームで回復する
                 }
-                val previewInterval =
-                    if (isThermalThrottled(loopStart)) THERMAL_PREVIEW_INTERVAL_MS else PREVIEW_INTERVAL_MS
+                val previewInterval = when {
+                    isThermalThrottled(loopStart) -> THERMAL_PREVIEW_INTERVAL_MS
+                    idlePowerMode -> IDLE_PREVIEW_INTERVAL_MS
+                    else -> PREVIEW_INTERVAL_MS
+                }
                 if (loopStart - lastPreviewAt >= previewInterval) {
                     lastPreviewAt = loopStart
                     previewBlitter.drawFrame(frame)
@@ -476,10 +488,11 @@ class ArCoreManager(
                 }
             }
             val elapsed = System.currentTimeMillis() - loopStart
-            val remaining = FRAME_INTERVAL_MS - elapsed
+            val targetInterval = if (idlePowerMode) IDLE_FRAME_INTERVAL_MS else FRAME_INTERVAL_MS
+            val remaining = targetInterval - elapsed
             if (remaining > 2L && running) {
                 try {
-                    Thread.sleep(remaining.coerceAtMost(25L))
+                    Thread.sleep(remaining.coerceAtMost(100L))
                 } catch (_: InterruptedException) {
                     break
                 }
@@ -515,15 +528,19 @@ class ArCoreManager(
                 originPose = camera.pose
             }
             val origin = originPose
-            if (origin != null && now - lastPosePushAt >= POSE_INTERVAL_MS) {
+            val poseInterval = if (idlePowerMode) IDLE_POSE_INTERVAL_MS else POSE_INTERVAL_MS
+            if (origin != null && now - lastPosePushAt >= poseInterval) {
                 lastPosePushAt = now
                 val (x, y, heading) = relativePose(origin, camera.pose)
                 pushPose(x, y, heading)
             }
         }
         if (depthSupported && camera.trackingState == TrackingState.TRACKING) {
-            val depthInterval =
-                if (isThermalThrottled(now)) THERMAL_DEPTH_INTERVAL_MS else DEPTH_INTERVAL_MS
+            val depthInterval = when {
+                isThermalThrottled(now) -> THERMAL_DEPTH_INTERVAL_MS
+                idlePowerMode -> IDLE_DEPTH_INTERVAL_MS
+                else -> DEPTH_INTERVAL_MS
+            }
             if (now - lastDepthAt >= depthInterval) {
                 lastDepthAt = now
                 val rays = computeRays(frame)

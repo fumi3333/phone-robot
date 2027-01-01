@@ -111,6 +111,17 @@ class MethodChannelPoseSource implements PoseSource {
     }
   }
 
+  /// ARCore 省電力モード切替 ('active' / 'idle')。
+  Future<void> setPowerMode(String mode) async {
+    try {
+      await _method.invokeMethod<void>('setPowerMode', {'mode': mode});
+    } on MissingPluginException {
+      // テスト・未対応環境では無視
+    } catch (_) {
+      // 無視
+    }
+  }
+
   @override
   Future<void> stop() => _method.invokeMethod<void>('stopPoseTracking');
 }

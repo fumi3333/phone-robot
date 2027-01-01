@@ -140,6 +140,19 @@ class RealSession {
   int _manualThrottleDir = 0;
   int _manualSteerDir = 0;
 
+  String _lastPowerMode = 'idle';
+
+  void _syncPowerMode() {
+    final active = driver.isBusy || isRecording || _activeManualDir != null;
+    final mode = active ? 'active' : 'idle';
+    if (mode == _lastPowerMode) return;
+    _lastPowerMode = mode;
+    final src = poseSource;
+    if (src is MethodChannelPoseSource) {
+      unawaited(src.setPowerMode(mode));
+    }
+  }
+
   RealSession({MappingParams? customParams, RunStorage? customStorage})
     : params = customParams ?? roomParams,
       storage = customStorage ?? MethodChannelRunStorage() {
@@ -148,10 +161,22 @@ class RealSession {
       _notify();
     };
     _linkSub = link.states.listen((s) {
+      final prev = linkState;
       linkState = s;
       if (s == Esp32LinkState.disconnected) {
         vehicleBatteryV = null;
+        if (prev == Esp32LinkState.connected || isRecording) {
+          _activeManualDir = null;
+          _manualThrottleDir = 0;
+          _manualSteerDir = 0;
+          unawaited(driver.stop());
+          if (isRecording) {
+            status = 'USB/ESP32切断を検知：記録を保存してドライブへ自動転送します';
+            unawaited(stopAndSaveRecording(openDriveSheet: false));
+          }
+        }
       }
+      _syncPowerMode();
       _notify();
     });
     _rxSub = link.received.listen(ingestSerialTelemetry);
@@ -290,8 +315,11 @@ class RealSession {
   );
 
   void _notify() {
-    // 高頻度のポーズ更新での再描画を 25fps (40ms) 上限で間引く
-    _notifyTimer ??= Timer(const Duration(milliseconds: 40), () {
+    // 省電力: 走行・記録中は 15fps (66ms)、待機中は 5fps (200ms) に間引く
+    final ms = (driver.isBusy || isRecording || _activeManualDir != null)
+        ? 66
+        : 200;
+    _notifyTimer ??= Timer(Duration(milliseconds: ms), () {
       _notifyTimer = null;
       if (!_updates.isClosed) _updates.add(null);
     });
@@ -626,6 +654,7 @@ class RealSession {
     if (recordMp4) {
       unawaited(poseSource.startMp4Recording(rec.runId));
     }
+    _syncPowerMode();
     _notify();
   }
 
@@ -635,6 +664,7 @@ class RealSession {
     final rec = _recorder;
     if (rec == null) return null;
     _recorder = null;
+    _syncPowerMode();
 
     final mp4Path = await poseSource.stopMp4Recording();
     final hasMp4 = mp4Path != null && mp4Path.isNotEmpty;
@@ -744,7 +774,11 @@ class RealSession {
 
   Future<void> disconnectSerial() async {
     await driver.stop();
+    if (isRecording) {
+      await stopAndSaveRecording(openDriveSheet: false);
+    }
     await link.disconnect();
+    _syncPowerMode();
     _notify();
   }
 
@@ -856,12 +890,12 @@ class RealSession {
     _activeManualDir = null;
     _manualThrottleDir = 0;
     _manualSteerDir = 0;
-    final wasBusy = driver.isBusy;
     await driver.stop();
     status = '停止指令を送りました';
-    if (!wasBusy && isRecording) {
+    if (isRecording) {
       await stopAndSaveRecording(openDriveSheet: false);
     }
+    _syncPowerMode();
     _notify();
   }
 
@@ -911,8 +945,13 @@ class RealSession {
     if (_manualThrottleDir == 0 && _manualSteerDir == 0) {
       _activeManualDir = null;
       await link.sendJog('s');
+      _syncPowerMode();
       _notify();
       return;
+    }
+
+    if (!isRecording) {
+      startRecording(mode: 'manual');
     }
 
     if (_manualThrottleDir < 0) {

@@ -58,6 +58,10 @@ class MainActivity : FlutterActivity() {
                     ar.startMp4Recording(call.argument<String>("runId") ?: "")
                 )
                 "stopMp4Recording" -> result.success(ar.stopMp4Recording())
+                "setPowerMode" -> {
+                    ar.setPowerMode(call.argument<String>("mode") ?: "idle")
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }

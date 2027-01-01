@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>AE86 ロボット顔UI デモ（v3.8治具・2つ穴ブロック回避設計）</title>
+<style>
+  :root { --bg: #0b1220; --panel: #162032; --line: #334155; --txt: #f1f5f9; --muted: #94a3b8; --cyan: #38bdf8; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--txt); font-family: system-ui, "Yu Gothic UI", sans-serif; padding: 18px; }
+  h1 { font-size: 20px; margin: 0 0 6px; }
+  p.sub { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; align-items: center; }
+  .btn { background: #23314a; color: var(--txt); border: 1px solid var(--line); padding: 7px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+  .btn.active { background: #0284c7; border-color: #7dd3fc; font-weight: bold; }
+  .btn:hover { background: #334155; }
+  .stage-box { background: #000; border: 3px solid #475569; border-radius: 26px; width: 100%; max-width: 820px; aspect-ratio: 162 / 77; position: relative; overflow: hidden; margin: 0 auto 14px; box-shadow: 0 18px 50px rgba(0,0,0,0.55); }
+  canvas { width: 100%; height: 100%; display: block; }
+  .overlay-bar { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; background: var(--panel); padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); font-size: 13px; margin-bottom: 14px; }
+  .overlay-bar label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  .table-box { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 13px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #263449; }
+  th { color: #93c5fd; font-weight: 600; }
+  .tag { display: inline-block; font-size: 11px; padding: 2px 7px; border-radius: 99px; background: #1e293b; border: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>AE86 ロボット顔UI デモ（v3.8 治具・2つ穴ブロック回避設計）</h1>
+  <p class="sub">Note 10+ 横向き画面（約 162 × 77 mm）に対して、Claude Code 作の最新 v3.8 治具の枠と、後ろの「2つ穴ブロック」で隠れる範囲を半透明で重ねて確認できます。</p>
+
+  <div class="controls" id="layoutBtns">
+    <span style="color:#94a3b8;font-size:13px;">配置案：</span>
+    <button class="btn active" data-layout="wing">案B：左右ウィング配置（枠と2つ穴を鼻として活かす）</button>
+    <button class="btn" data-layout="window">案A：上窓の中・上部寄せ（枠の内側に小さく収める）</button>
+  </div>
+
+  <div class="stage-box">
+    <canvas id="face" width="972" height="462"></canvas>
+  </div>
+
+  <div class="overlay-bar">
+    <label><input type="checkbox" id="chkFrame" checked> v3.8 オレンジ枠の影を表示</label>
+    <label><input type="checkbox" id="chkBlock" checked> 後ろの「2つ穴ブロック」の影を表示</label>
+    <label><input type="checkbox" id="chkAuto"> 表情を自動デモ再生（2.5秒ごと）</label>
+    <span style="color:#94a3b8;" id="stateHint">状態：待機</span>
+  </div>
+
+  <div class="controls" id="stateBtns">
+    <button class="btn active" data-state="idle">待機</button>
+    <button class="btn" data-state="drive">前進・自律走行</button>
+    <button class="btn" data-state="left">左折</button>
+    <button class="btn" data-state="right">右折</button>
+    <button class="btn" data-state="caution">前方注意</button>
+    <button class="btn" data-state="stop">急停止・壁接近</button>
+    <button class="btn" data-state="reverse">バック・脱出</button>
+    <button class="btn" data-state="upload">保存・Drive転送</button>
+    <button class="btn" data-state="sleep">切断・スリープ</button>
+  </div>
+
+  <div class="table-box">
+    <table>
+      <tr><th>ロボットの状態（phone-robot）</th><th>表情</th><th>色</th><th>トリガー</th></tr>
+      <tr><td>待機</td><td>ゆっくりまばたき・少しキョロキョロ</td><td>水色</td><td>アプリ起動・停止中</td></tr>
+      <tr><td>前進・自律走行</td><td>少し細めた集中目（にっこり）</td><td>シアン</td><td>explore / cruiseVfh / 手動前進</td></tr>
+      <tr><td>左折 / 右折</td><td>曲がる方向へ瞳が先に動く</td><td>シアン</td><td>steerPwm &lt; 0 / &gt; 0</td></tr>
+      <tr><td>前方注意</td><td>眉が少し下がる・半目</td><td>黄</td><td>ObstacleSeverity.caution</td></tr>
+      <tr><td>急停止・壁接近</td><td>＞＜ または見開いた驚き目</td><td>赤</td><td>frontBrakeActive / 緊急停止</td></tr>
+      <tr><td>バック・脱出</td><td>困り目＋右上に汗マーク</td><td>橙</td><td>drivePwm &lt; 0（後退脱出）</td></tr>
+      <tr><td>保存・Drive転送</td><td>キラキラ目（^ ^）＋小さな上向き矢印</td><td>緑</td><td>stopAndSaveRecording / アップロード中</td></tr>
+      <tr><td>切断・スリープ</td><td>閉じた目（— —）＋省電力Zzz</td><td>薄青灰</td><td>USB切断 / idle省電力</td></tr>
+    </table>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('face');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+let layout = 'wing';
+let state = 'idle';
+let t0 = performance.now();
+let autoTimer = null;
+
+const STATE_NAMES = {
+  idle: '待機（ゆっくりまばたき）',
+  drive: '前進・自律走行（集中にっこり）',
+  left: '左折（左を見る）',
+  right: '右折（右を見る）',
+  caution: '前方注意（黄色・眉下げ）',
+  stop: '急停止・壁接近（赤・びっくり）',
+  reverse: 'バック・脱出（橙・困り顔）',
+  upload: '保存・Drive転送（緑・キラキラ）',
+  sleep: 'USB切断・スリープ（省電力）'
+};
+
+const STATE_COLORS = {
+  idle: '#38bdf8',
+  drive: '#22d3ee',
+  left: '#22d3ee',
+  right: '#22d3ee',
+  caution: '#facc15',
+  stop: '#f87171',
+  reverse: '#fb923c',
+  upload: '#4ade80',
+  sleep: '#64748b'
+};
+
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function drawEye(cx, cy, rw, rh, col, blink, lookX, lookY, st) {
+  ctx.save();
+  ctx.translate(cx + lookX, cy + lookY);
+  ctx.strokeStyle = col;
+  ctx.fillStyle = col;
+  ctx.lineWidth = Math.max(8, rw * 0.16);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  if (st === 'sleep') {
+    ctx.beginPath();
+    ctx.moveTo(-rw * 0.65, 6);
+    ctx.quadraticCurveTo(0, 22, rw * 0.65, 6);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+  if (st === 'upload') {
+    ctx.beginPath();
+    ctx.moveTo(-rw * 0.62, 16);
+    ctx.quadraticCurveTo(0, -rh * 0.72, rw * 0.62, 16);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+  if (st === 'stop') {
+    // Wide surprised rounded eye with inner highlight
+    roundRect(-rw * 0.62, -rh * 0.72, rw * 1.24, rh * 1.44, rw * 0.45);
+    ctx.fill();
+    ctx.fillStyle = '#0b1220';
+    ctx.beginPath();
+    ctx.arc(0, 0, rw * 0.22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  let hScale = 1.0 - blink * 0.90;
+  if (st === 'caution') hScale *= 0.62;
+  if (st === 'drive') hScale *= 0.86;
+  const eh = Math.max(8, rh * hScale);
+
+  // Outer cute squircle eye
+  roundRect(-rw * 0.56, -eh * 0.55, rw * 1.12, eh * 1.10, Math.min(rw * 0.42, eh * 0.5));
+  ctx.fill();
+
+  // Subtle eyebrow / mood clip
+  if (st === 'caution' || st === 'reverse') {
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    if (st === 'caution') {
+      ctx.moveTo(-rw * 0.7, -eh * 0.8);
+      ctx.lineTo(rw * 0.7, -eh * 0.8);
+      ctx.lineTo(rw * 0.7, -eh * 0.05);
+    } else {
+      ctx.moveTo(-rw * 0.7, -eh * 0.8);
+      ctx.lineTo(rw * 0.7, -eh * 0.8);
+      ctx.lineTo(-rw * 0.7, -eh * 0.15);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Glossy specular highlight dot for aliveness
+  if (eh > 26) {
+    ctx.fillStyle = '#ffffffcc';
+    ctx.beginPath();
+    ctx.arc(-rw * 0.18, -eh * 0.2, Math.max(5, rw * 0.13), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawOverlays() {
+  // v3.8 frame occlusion (approximate centered 83mm wide frame over 162mm wide phone)
+  // Phone width 162mm -> 972px (6 px/mm). Frame width 83mm -> ~498px (x=237..735)
+  const fx0 = (W - 498) / 2, fx1 = (W + 498) / 2;
+  if (document.getElementById('chkFrame').checked) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(234, 88, 12, 0.36)';
+    ctx.strokeStyle = 'rgba(251, 146, 60, 0.85)';
+    ctx.lineWidth = 2;
+    // Left & right vertical orange tower pillars (each ~52px = ~8.7mm)
+    ctx.fillRect(fx0, 0, 52, H);
+    ctx.strokeRect(fx0, 0, 52, H);
+    ctx.fillRect(fx1 - 52, 0, 52, H);
+    ctx.strokeRect(fx1 - 52, 0, 52, H);
+    // Horizontal lower bar (y=340..388)
+    ctx.fillRect(fx0 + 52, 340, 498 - 104, 48);
+    ctx.strokeRect(fx0 + 52, 340, 498 - 104, 48);
+    ctx.fillStyle = '#fed7aa';
+    ctx.font = 'bold 14px system-ui';
+    ctx.fillText('v3.8 枠（隠れる）', fx0 + 60, 368);
+    ctx.restore();
+  }
+  if (document.getElementById('chkBlock').checked) {
+    // Rear 2-hole block (~45mm wide = 270px centered, bottom half)
+    const bw = 270, bx = (W - bw) / 2, by = H * 0.56;
+    ctx.save();
+    ctx.fillStyle = 'rgba(100, 116, 139, 0.52)';
+    ctx.strokeStyle = 'rgba(203, 213, 225, 0.9)';
+    ctx.setLineDash([7, 5]);
+    ctx.lineWidth = 2.5;
+    roundRect(bx, by, bw, H - by, 14);
+    ctx.fill();
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 15px system-ui';
+    ctx.textAlign = 'center';
+    ctx.fillText('後ろの2つ穴ブロック（死角）', W / 2, by + 34);
+    ctx.restore();
+  }
+}
+
+function drawFrame(now) {
+  const t = (now - t0) / 1000;
+  ctx.fillStyle = '#030712';
+  ctx.fillRect(0, 0, W, H);
+
+  const col = STATE_COLORS[state] || '#38bdf8';
+  // Periodic gentle blink
+  const blinkPhase = t % 3.4;
+  const blink = (state !== 'stop' && state !== 'sleep' && state !== 'upload' && blinkPhase > 3.18)
+    ? Math.sin(((blinkPhase - 3.18) / 0.22) * Math.PI) : 0;
+
+  let lookX = 0, lookY = 0;
+  if (state === 'idle') {
+    lookX = Math.sin(t * 0.9) * 14;
+    lookY = Math.cos(t * 0.6) * 5;
+  } else if (state === 'left') {
+    lookX = -22;
+  } else if (state === 'right') {
+    lookX = 22;
+  } else if (state === 'drive') {
+    lookX = Math.sin(t * 2.2) * 7;
+    lookY = -6;
+  } else if (state === 'reverse') {
+    lookX = Math.sin(t * 4.5) * 6;
+    lookY = 8;
+  }
+
+  // Subtle glow aura
+  ctx.save();
+  ctx.shadowColor = col;
+  ctx.shadowBlur = state === 'sleep' ? 0 : 28;
+
+  if (layout === 'wing') {
+    // Left wing (x=0..237) center=124, Right wing (x=735..972) center=848
+    const eyeY = H * 0.45 + Math.sin(t * 2.0) * (state === 'drive' ? 5 : 2);
+    drawEye(122, eyeY, 118, 126, col, blink, lookX * 0.7, lookY, state);
+    drawEye(W - 122, eyeY, 118, 126, col, blink, lookX * 0.7, lookY, state);
+    // Cute blush cheeks
+    if (state !== 'sleep' && state !== 'stop') {
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = state === 'upload' ? 'rgba(74,222,128,0.28)' : 'rgba(244,114,182,0.26)';
+      ctx.beginPath(); ctx.ellipse(122, eyeY + 86, 30, 12, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(W - 122, eyeY + 86, 30, 12, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    // Small mouth in upper window (above 2-hole block!)
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 10;
+    ctx.lineCap = 'round';
+    if (state === 'drive' || state === 'upload') {
+      ctx.beginPath(); ctx.arc(W / 2, H * 0.34, 34, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+    } else if (state === 'stop') {
+      ctx.beginPath(); ctx.arc(W / 2, H * 0.34, 18, 0, Math.PI * 2); ctx.stroke();
+    }
+  } else {
+    // Window layout: inside upper clear opening of v3.8 frame (x=295..677, y=28..240)
+    const eyeY = H * 0.29 + Math.sin(t * 2.0) * (state === 'drive' ? 4 : 2);
+    drawEye(W / 2 - 92, eyeY, 96, 98, col, blink, lookX * 0.65, lookY * 0.7, state);
+    drawEye(W / 2 + 92, eyeY, 96, 98, col, blink, lookX * 0.65, lookY * 0.7, state);
+  }
+  ctx.restore();
+
+  // Status badges (sweat drop / upload arrow / Zzz)
+  if (state === 'reverse') {
+    ctx.fillStyle = '#38bdf8';
+    const sy = H * 0.19 + (t * 28) % 28;
+    ctx.beginPath(); ctx.arc(layout === 'wing' ? W - 46 : W / 2 + 160, sy, 9, 0, Math.PI * 2); ctx.fill();
+  } else if (state === 'upload') {
+    ctx.fillStyle = '#4ade80';
+    ctx.font = 'bold 28px system-ui';
+    ctx.textAlign = 'center';
+    ctx.fillText('▲ DRIVE', W / 2, 56 + Math.sin(t * 4) * 5);
+  } else if (state === 'sleep') {
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = 'bold 30px system-ui';
+    ctx.textAlign = 'center';
+    const oy = Math.sin(t * 1.4) * 6;
+    ctx.fillText('Zzz', W / 2, 86 + oy);
+  }
+
+  drawOverlays();
+  requestAnimationFrame(drawFrame);
+}
+
+document.querySelectorAll('#layoutBtns .btn').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#layoutBtns .btn').forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+  layout = b.dataset.layout;
+});
+
+function setState(s) {
+  state = s;
+  document.querySelectorAll('#stateBtns .btn').forEach(x => x.classList.toggle('active', x.dataset.state === s));
+  document.getElementById('stateHint').textContent = '状態：' + STATE_NAMES[s];
+}
+
+document.querySelectorAll('#stateBtns .btn').forEach(b => b.onclick = () => setState(b.dataset.state));
+
+const order = ['idle','drive','left','right','caution','stop','reverse','upload','sleep'];
+document.getElementById('chkAuto').onchange = (e) => {
+  if (e.target.checked) {
+    let i = order.indexOf(state);
+    autoTimer = setInterval(() => { i = (i + 1) % order.length; setState(order[i]); }, 2500);
+  } else {
+    clearInterval(autoTimer);
+  }
+};
+
+requestAnimationFrame(drawFrame);
+</script>
+</body>
+</html>
