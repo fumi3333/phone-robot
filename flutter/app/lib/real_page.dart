@@ -1687,16 +1687,22 @@ class _RealPageState extends State<RealPage> with WidgetsBindingObserver {
           const SizedBox(height: 4),
           Row(
             children: [
-              FilterChip(
-                key: const Key('front_brake_chip'),
-                visualDensity: VisualDensity.compact,
-                selected: _session.frontBrakeEnabled,
-                onSelected: (v) => _session.setFrontBrakeEnabled(v),
-                label: Text(
-                  _session.frontBrakeEnabled
-                      ? '壁停止 ON (50cm)'
-                      : '壁停止 OFF',
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+              Flexible(
+                child: FilterChip(
+                  key: const Key('front_brake_chip'),
+                  visualDensity: VisualDensity.compact,
+                  selected: _session.frontBrakeEnabled,
+                  onSelected: (v) => _session.setFrontBrakeEnabled(v),
+                  label: Text(
+                    _session.frontBrakeEnabled
+                        ? '壁停止 ON (50cm)'
+                        : '壁停止 OFF',
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
               ),
               if (_session.frontBrakeActive) ...[
@@ -1713,43 +1719,51 @@ class _RealPageState extends State<RealPage> with WidgetsBindingObserver {
                   ),
                 ),
               ],
-              const Spacer(),
-              FilledButton(
-                key: const Key('auto_drive_btn'),
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 22,
-                    vertical: 14,
-                  ),
-                  minimumSize: const Size(168, 60),
-                  backgroundColor: _session.busy
-                      ? const Color(0xFFDC2626)
-                      : const Color(0xFF059669),
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                onPressed: () async {
-                  if (_session.busy) {
-                    _stopJog(sendStop: false);
-                    await _session.emergencyStop();
-                    return;
-                  }
-                  if (!_session.sensorsOn) {
-                    await _session.startSensors();
-                  }
-                  if (_session.linkState != Esp32LinkState.connected) {
-                    await _session.connectSerial();
-                  }
-                  unawaited(_session.runAutoCruise());
-                },
-                child: Text(
-                  _session.busy ? '自動停止' : '自動運転スタート',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
+              const SizedBox(width: 8),
+              Flexible(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: FilledButton(
+                    key: const Key('auto_drive_btn'),
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      minimumSize: const Size(148, 56),
+                      backgroundColor: _session.busy
+                          ? const Color(0xFFDC2626)
+                          : const Color(0xFF059669),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: () async {
+                      if (_session.busy) {
+                        _stopJog(sendStop: false);
+                        await _session.emergencyStop();
+                        return;
+                      }
+                      if (!_session.sensorsOn) {
+                        await _session.startSensors();
+                      }
+                      if (_session.linkState != Esp32LinkState.connected) {
+                        await _session.connectSerial();
+                      }
+                      unawaited(_session.runAutoCruise());
+                    },
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        _session.busy ? '自動停止' : '自動運転スタート',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
