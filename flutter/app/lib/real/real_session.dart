@@ -315,11 +315,9 @@ class RealSession {
   );
 
   void _notify() {
-    // 省電力: 走行・記録中は 15fps (66ms)、待機中は 5fps (200ms) に間引く
-    final ms = (driver.isBusy || isRecording || _activeManualDir != null)
-        ? 66
-        : 200;
-    _notifyTimer ??= Timer(Duration(milliseconds: ms), () {
+    // 省電力はネイティブ側 ARCore 間引き（待機時6.6Hz/深度2.5Hz）が担当。
+    // UI 側は障害物アラート遅延を防ぐため 50ms 上限で間引く。
+    _notifyTimer ??= Timer(const Duration(milliseconds: 50), () {
       _notifyTimer = null;
       if (!_updates.isClosed) _updates.add(null);
     });
