@@ -1297,42 +1297,49 @@ class _RealPageState extends State<RealPage> with WidgetsBindingObserver {
   }
 
   Widget _buildButtonPad() {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
+    // v3.8 横向き時に中央の棒・2つ穴ブロックを避けて右寄りで押しやすくする
+    return Align(
+      alignment: Alignment.centerRight,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 320),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            const Spacer(),
-            Expanded(flex: 2, child: _jogButton('▲ 前', 'f')),
-            const Spacer(),
-          ],
-        ),
-        const SizedBox(height: 6),
-        Row(
-          children: [
-            Expanded(child: _jogButton('◀ 左', 'l')),
-            const SizedBox(width: 6),
-            Expanded(
-              child: _jogButton(
-                '停止',
-                's',
-                bgColor: const Color(0xFFDC2626),
-                fgColor: Colors.white,
-              ),
+            Row(
+              children: [
+                const Spacer(),
+                Expanded(flex: 2, child: _jogButton('▲ 前', 'f')),
+                const Spacer(),
+              ],
             ),
-            const SizedBox(width: 6),
-            Expanded(child: _jogButton('右 ▶', 'r')),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Expanded(child: _jogButton('◀ 左', 'l')),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: _jogButton(
+                    '停止',
+                    's',
+                    bgColor: const Color(0xFFDC2626),
+                    fgColor: Colors.white,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(child: _jogButton('右 ▶', 'r')),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                const Spacer(),
+                Expanded(flex: 2, child: _jogButton('▼ 後', 'b')),
+                const Spacer(),
+              ],
+            ),
           ],
         ),
-        const SizedBox(height: 6),
-        Row(
-          children: [
-            const Spacer(),
-            Expanded(flex: 2, child: _jogButton('▼ 後', 'b')),
-            const Spacer(),
-          ],
-        ),
-      ],
+      ),
     );
   }
 
@@ -1707,18 +1714,20 @@ class _RealPageState extends State<RealPage> with WidgetsBindingObserver {
                 ),
               ],
               const Spacer(),
-              OutlinedButton(
+              FilledButton(
                 key: const Key('auto_drive_btn'),
-                style: OutlinedButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  minimumSize: const Size(0, 40),
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 22,
+                    vertical: 14,
+                  ),
+                  minimumSize: const Size(168, 60),
                   backgroundColor: _session.busy
                       ? const Color(0xFFDC2626)
-                      : const Color(0xFF111827),
+                      : const Color(0xFF059669),
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(14),
                   ),
                 ),
                 onPressed: () async {
@@ -1736,8 +1745,12 @@ class _RealPageState extends State<RealPage> with WidgetsBindingObserver {
                   unawaited(_session.runAutoCruise());
                 },
                 child: Text(
-                  _session.busy ? '自動停止' : '自動運転',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                  _session.busy ? '自動停止' : '自動運転スタート',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
             ],
