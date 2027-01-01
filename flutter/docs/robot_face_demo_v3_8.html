@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<title>AE86 ロボット顔UI デモ（Sesame風 顔文字OLED・v3.8治具対応）</title>
+<title>AE86 ロボット顔UI デモ（Sesame準拠 比率調整版）</title>
 <style>
   :root { --bg: #0b1220; --panel: #162032; --line: #334155; --txt: #f1f5f9; --muted: #94a3b8; }
   * { box-sizing: border-box; }
@@ -18,23 +18,23 @@
   canvas { width: 100%; height: 100%; display: block; }
   .overlay-bar { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; background: var(--panel); padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); font-size: 13px; margin-bottom: 12px; }
   .overlay-bar label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
-  .table-box { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 13px; overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #263449; }
-  th { color: #e2e8f0; font-weight: 600; }
-  td.kao { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 15px; color: #fff; white-space: nowrap; }
+  .preview-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 12px; }
+  .card { background: #000; border: 1px solid #334155; border-radius: 10px; padding: 12px 8px; text-align: center; cursor: pointer; }
+  .card.active { border-color: #fff; box-shadow: 0 0 0 1px #fff; }
+  .card .k { font-family: ui-monospace, Consolas, monospace; font-size: 20px; color: #fff; font-weight: 700; letter-spacing: 1px; }
+  .card .l { font-size: 11px; color: #94a3b8; margin-top: 4px; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>AE86 ロボット顔UI デモ（Sesame風 顔文字 OLED / v3.8 治具対応）</h1>
-  <p class="sub">Dorian Todd「Sesame」風の黒背景＋白線の顔文字スタイルです。Note 10+ の AMOLED 画面は黒が消灯するので<strong>省電力にも効きます</strong>。オレンジ枠・2つ穴ブロックで隠れる範囲を重ねて確認できます。</p>
+  <h1>AE86 ロボット顔UI デモ（Sesame 準拠・比率調整版）</h1>
+  <p class="sub">Dorian Todd の Sesame 実物と同じく、<strong>目を太め＆口に近づけ、括弧をコンパクトに寄せた</strong>バランスに直しました。まずは「枠なし」で可愛さを見てから、枠ONで隠れ方を確認できます。</p>
 
   <div class="controls" id="layoutBtns">
-    <span style="color:#94a3b8;font-size:13px;">配置案：</span>
-    <button class="btn active" data-layout="window">案A：上窓の中（( • ω • ) が丸ごと見える）</button>
-    <button class="btn" data-layout="wing">案B：左右ウィング＋上窓（外に ( )・中に顔）</button>
-    <button class="btn" data-layout="wide">案C：左右ウィング大顔（枠と2つ穴を鼻にする）</button>
+    <span style="color:#94a3b8;font-size:13px;">配置：</span>
+    <button class="btn active" data-layout="window">案A：上窓の中に小さく丸ごと（おすすめ）</button>
+    <button class="btn" data-layout="wingEyes">案B：左右ウィングにシンプルな丸目だけ</button>
+    <button class="btn" data-layout="centerBig">案C：画面中央フル（枠なし前提の見た目確認用）</button>
   </div>
 
   <div class="stage-box">
@@ -42,37 +42,13 @@
   </div>
 
   <div class="overlay-bar">
-    <label><input type="checkbox" id="chkFrame" checked> v3.8 オレンジ枠の影を表示</label>
-    <label><input type="checkbox" id="chkBlock" checked> 後ろの「2つ穴ブロック」の影を表示</label>
-    <label><input type="checkbox" id="chkAuto"> 表情を自動デモ再生（2.2秒ごと）</label>
+    <label><input type="checkbox" id="chkFrame"> v3.8 枠のガイド線を表示</label>
+    <label><input type="checkbox" id="chkBlock"> 2つ穴ブロックの死角を表示</label>
+    <label><input type="checkbox" id="chkAuto"> 自動デモ再生</label>
     <span style="color:#e2e8f0;" id="stateHint">状態：待機</span>
   </div>
 
-  <div class="controls" id="stateBtns">
-    <button class="btn active" data-state="idle">待機</button>
-    <button class="btn" data-state="drive">前進・自律走行</button>
-    <button class="btn" data-state="left">左折</button>
-    <button class="btn" data-state="right">右折</button>
-    <button class="btn" data-state="caution">前方注意</button>
-    <button class="btn" data-state="stop">急停止・壁接近</button>
-    <button class="btn" data-state="reverse">バック・脱出</button>
-    <button class="btn" data-state="upload">保存・Drive転送</button>
-    <button class="btn" data-state="sleep">切断・スリープ</button>
-  </div>
-
-  <div class="table-box">
-    <table>
-      <tr><th>ロボットの状態</th><th>顔文字（Sesame風 白黒OLED）</th><th>動き</th><th>トリガー</th></tr>
-      <tr><td>待機</td><td class="kao">( • ω • )</td><td>ゆっくりまばたき・左右に少し揺れる</td><td>起動・停止中</td></tr>
-      <tr><td>前進・自律走行</td><td class="kao">( •̀ ω •́ )</td><td>ぴょこぴょこ上下・キリッと集中</td><td>explore / cruiseVfh / 前進</td></tr>
-      <tr><td>左折 / 右折</td><td class="kao">( • ω • )  ← / →</td><td>曲がる方向へ顔ごとスライド＆傾き</td><td>steerPwm &lt; 0 / &gt; 0</td></tr>
-      <tr><td>前方注意</td><td class="kao">( •_• )</td><td>少し下がってジッと見る</td><td>ObstacleSeverity.caution</td></tr>
-      <tr><td>急停止・壁接近</td><td class="kao">( &gt; Д &lt; )</td><td>ぷるぷる震える</td><td>frontBrakeActive / 緊急停止</td></tr>
-      <tr><td>バック・脱出</td><td class="kao">( ; ω ; )</td><td>汗ドロップ＋左右にうろうろ</td><td>drivePwm &lt; 0（後退脱出）</td></tr>
-      <tr><td>保存・Drive転送</td><td class="kao">( ^ ω ^ )  ▲</td><td>にっこり跳ねる＋送信矢印</td><td>stopAndSaveRecording</td></tr>
-      <tr><td>切断・スリープ</td><td class="kao">( – ω – )  zZ</td><td>暗め・呼吸みたいにゆっくり上下</td><td>USB切断 / idle省電力</td></tr>
-    </table>
-  </div>
+  <div class="preview-strip" id="cards"></div>
 </div>
 
 <script>
@@ -84,115 +60,151 @@ let state = 'idle';
 let t0 = performance.now();
 let autoTimer = null;
 
-const STATE_NAMES = {
-  idle: '待機 ( • ω • )',
-  drive: '前進・自律走行 ( •̀ ω •́ )',
-  left: '左折（左へ寄る）',
-  right: '右折（右へ寄る）',
-  caution: '前方注意 ( •_• )',
-  stop: '急停止・壁接近 ( > Д < )',
-  reverse: 'バック・脱出 ( ; ω ; )',
-  upload: '保存・Drive転送 ( ^ ω ^ )',
-  sleep: '切断・スリープ ( – ω – )'
-};
+const STATES = [
+  { id: 'idle',    label: '待機',           kao: '( • ω • )' },
+  { id: 'drive',   label: '前進・自律走行', kao: '( •̀ ω •́ )' },
+  { id: 'left',    label: '左折',           kao: '( • ω • )←' },
+  { id: 'right',   label: '右折',           kao: '→( • ω • )' },
+  { id: 'caution', label: '前方注意',       kao: '( •_• )' },
+  { id: 'stop',    label: '急停止・壁接近', kao: '( > Д < )' },
+  { id: 'reverse', label: 'バック・脱出',   kao: '( ; ω ; )' },
+  { id: 'upload',  label: '保存・Drive',    kao: '( ^ ω ^ )' },
+  { id: 'sleep',   label: '切断・省電力',   kao: '( – ω – )' },
+];
 
-function roundRect(x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
+const cardsEl = document.getElementById('cards');
+STATES.forEach(s => {
+  const el = document.createElement('div');
+  el.className = 'card' + (s.id === state ? ' active' : '');
+  el.dataset.state = s.id;
+  el.innerHTML = `<div class="k">${s.kao}</div><div class="l">${s.label}</div>`;
+  el.onclick = () => setState(s.id);
+  cardsEl.appendChild(el);
+});
+
+function setState(s) {
+  state = s;
+  document.querySelectorAll('.card').forEach(c => c.classList.toggle('active', c.dataset.state === s));
+  const item = STATES.find(x => x.id === s);
+  document.getElementById('stateHint').textContent = `状態：${item.label} ${item.kao}`;
 }
 
-function drawParen(x, y, h, isRight, lw) {
-  ctx.beginPath();
-  const s = isRight ? 1 : -1;
-  ctx.moveTo(x - s * h * 0.12, y - h * 0.44);
-  ctx.quadraticCurveTo(x + s * h * 0.24, y, x - s * h * 0.12, y + h * 0.44);
-  ctx.lineWidth = lw;
-  ctx.stroke();
-}
-
-function drawMouth(cx, cy, size, st, lw) {
-  ctx.lineWidth = lw;
-  ctx.beginPath();
-  if (st === 'caution') {
-    ctx.moveTo(cx - size * 0.65, cy + size * 0.15);
-    ctx.lineTo(cx + size * 0.65, cy + size * 0.15);
-  } else if (st === 'stop') {
-    ctx.ellipse(cx, cy + size * 0.18, size * 0.42, size * 0.56, 0, 0, Math.PI * 2);
-  } else if (st === 'sleep') {
-    ctx.arc(cx - size * 0.35, cy + size * 0.08, size * 0.35, 0.1 * Math.PI, 0.9 * Math.PI);
-    ctx.moveTo(cx, cy + size * 0.08);
-    ctx.arc(cx + size * 0.35, cy + size * 0.08, size * 0.35, 0.1 * Math.PI, 0.9 * Math.PI);
-  } else {
-    // Classic cute Sesame "ω" mouth!
-    ctx.arc(cx - size * 0.42, cy, size * 0.42, 0.05 * Math.PI, 0.95 * Math.PI);
-    ctx.moveTo(cx, cy + size * 0.05);
-    ctx.arc(cx + size * 0.42, cy, size * 0.42, 0.05 * Math.PI, 0.95 * Math.PI);
-  }
-  ctx.stroke();
-}
-
-function drawEye(cx, cy, r, st, blink, isRight, lw) {
-  const s = isRight ? 1 : -1;
+function drawSesameFace(cx, cy, S, st, blink) {
+  // Exact compact, chunky Sesame OLED proportions (unit S = overall face half-height)
+  // Eyes and mouth sit very close together!
   ctx.save();
   ctx.translate(cx, cy);
+  const bright = st === 'sleep' ? '#94a3b8' : '#ffffff';
+  ctx.strokeStyle = bright;
+  ctx.fillStyle = bright;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const lw = Math.max(4, S * 0.145);
+
+  // Subtle rounded parentheses hugging face tightly
+  const px = S * 2.05;
+  const ph = S * 0.88;
   ctx.lineWidth = lw;
-
-  if (st === 'sleep') {
-    ctx.beginPath();
-    ctx.moveTo(-r * 1.15, 0);
-    ctx.lineTo(r * 1.15, 0);
-    ctx.stroke();
-    ctx.restore();
-    return;
-  }
-  if (st === 'upload') {
-    ctx.beginPath();
-    ctx.arc(0, r * 0.45, r * 0.95, 1.15 * Math.PI, 1.85 * Math.PI);
-    ctx.stroke();
-    ctx.restore();
-    return;
-  }
-  if (st === 'stop') {
-    // > <
-    ctx.beginPath();
-    ctx.moveTo(-s * r * 0.95, -r * 0.85);
-    ctx.lineTo(s * r * 0.75, 0);
-    ctx.lineTo(-s * r * 0.95, r * 0.85);
-    ctx.stroke();
-    ctx.restore();
-    return;
-  }
-  if (st === 'reverse') {
-    // ; ; crying / worried line + tear dot
-    ctx.beginPath();
-    ctx.moveTo(-r * 1.0, r * 0.25);
-    ctx.lineTo(r * 1.0, -r * 0.15);
-    ctx.stroke();
-    ctx.restore();
-    return;
-  }
-
-  // Round dot eye with natural blink squash
-  const sy = Math.max(0.14, 1.0 - blink * 0.88);
-  ctx.save();
-  ctx.scale(1, sy);
+  // Left '('
   ctx.beginPath();
-  ctx.arc(0, 0, r * 0.85, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
+  ctx.arc(px * -1 + S * 0.62, 0, ph * 1.15, Math.PI * 0.72, Math.PI * 1.28);
+  ctx.stroke();
+  // Right ')'
+  ctx.beginPath();
+  ctx.arc(px - S * 0.62, 0, ph * 1.15, -Math.PI * 0.28, Math.PI * 0.28);
+  ctx.stroke();
 
-  // Sharp tiny eyebrow for "determined" Sesame drive look ( •̀ ω •́ )
-  if (st === 'drive') {
-    ctx.lineWidth = Math.max(5, lw * 0.78);
-    ctx.beginPath();
-    ctx.moveTo(s * r * 1.35, -r * 1.55);
-    ctx.lineTo(-s * r * 0.65, -r * 0.95);
-    ctx.stroke();
+  // Eyes (chunky & close to mouth!)
+  const ex = S * 0.78;
+  const ey = -S * 0.10;
+  const er = S * 0.22;
+
+  function eye(x, isR) {
+    const s = isR ? 1 : -1;
+    ctx.save();
+    ctx.translate(x, ey);
+    ctx.lineWidth = lw;
+    if (st === 'sleep') {
+      ctx.beginPath(); ctx.moveTo(-er * 1.05, 0); ctx.lineTo(er * 1.05, 0); ctx.stroke();
+    } else if (st === 'upload') {
+      ctx.beginPath(); ctx.arc(0, er * 0.45, er * 0.92, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke();
+    } else if (st === 'stop') {
+      ctx.beginPath();
+      ctx.moveTo(-s * er * 0.9, -er * 0.8);
+      ctx.lineTo(s * er * 0.7, 0);
+      ctx.lineTo(-s * er * 0.9, er * 0.8);
+      ctx.stroke();
+    } else if (st === 'reverse') {
+      ctx.beginPath(); ctx.moveTo(-er * 0.95, er * 0.18); ctx.lineTo(er * 0.95, -er * 0.18); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, er * 0.15); ctx.lineTo(0, er * 1.35); ctx.stroke();
+    } else {
+      const sy = Math.max(0.16, 1 - blink * 0.86);
+      ctx.save();
+      ctx.scale(1, sy);
+      ctx.beginPath(); ctx.arc(0, 0, er, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      if (st === 'drive') {
+        // Sesame signature tiny angry-cute slant brow: ( •̀ ω •́ )
+        ctx.lineWidth = lw * 0.85;
+        ctx.beginPath();
+        ctx.moveTo(s * er * 1.45, -er * 1.45);
+        ctx.lineTo(-s * er * 0.35, -er * 0.85);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  eye(-ex, false);
+  eye(ex, true);
+
+  // Tiny cute low mouth right between the eyes
+  const my = S * 0.12;
+  const mw = S * 0.23;
+  ctx.lineWidth = lw * 0.92;
+  ctx.beginPath();
+  if (st === 'caution') {
+    ctx.moveTo(-mw * 1.1, my + S * 0.04); ctx.lineTo(mw * 1.1, my + S * 0.04);
+  } else if (st === 'stop') {
+    ctx.ellipse(0, my + S * 0.04, mw * 0.78, mw * 1.05, 0, 0, Math.PI * 2);
+  } else {
+    // Tight cute ω
+    ctx.arc(-mw * 0.82, my, mw * 0.82, Math.PI * 0.05, Math.PI * 0.95);
+    ctx.arc(mw * 0.82, my, mw * 0.82, Math.PI * 0.05, Math.PI * 0.95);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawWingEyes(st, blink, t) {
+  const bright = st === 'sleep' ? '#94a3b8' : '#ffffff';
+  ctx.save();
+  ctx.fillStyle = bright;
+  ctx.strokeStyle = bright;
+  ctx.lineCap = 'round';
+  const sy = Math.max(0.14, 1 - blink * 0.86);
+  const ey = H * 0.45 + (st === 'drive' ? Math.abs(Math.sin(t * 5)) * -6 : 0);
+  for (const [cx, isR] of [[122, false], [W - 122, true]]) {
+    ctx.save();
+    ctx.translate(cx, ey);
+    if (st === 'sleep') {
+      ctx.lineWidth = 14; ctx.beginPath(); ctx.moveTo(-34, 0); ctx.lineTo(34, 0); ctx.stroke();
+    } else if (st === 'upload') {
+      ctx.lineWidth = 14; ctx.beginPath(); ctx.arc(0, 14, 30, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke();
+    } else if (st === 'stop') {
+      const s = isR ? 1 : -1;
+      ctx.lineWidth = 14;
+      ctx.beginPath(); ctx.moveTo(-s * 28, -24); ctx.lineTo(s * 22, 0); ctx.lineTo(-s * 28, 24); ctx.stroke();
+    } else {
+      ctx.scale(1, sy);
+      ctx.beginPath(); ctx.arc(0, 0, 32, 0, Math.PI * 2); ctx.fill();
+      if (st === 'drive') {
+        const s = isR ? 1 : -1;
+        ctx.lineWidth = 12;
+        ctx.beginPath(); ctx.moveTo(s * 44, -44); ctx.lineTo(-s * 14, -26); ctx.stroke();
+      }
+    }
+    ctx.restore();
   }
   ctx.restore();
 }
@@ -201,111 +213,59 @@ function drawOverlays() {
   const fx0 = (W - 498) / 2, fx1 = (W + 498) / 2;
   if (document.getElementById('chkFrame').checked) {
     ctx.save();
-    ctx.fillStyle = 'rgba(234, 88, 12, 0.34)';
-    ctx.strokeStyle = 'rgba(251, 146, 60, 0.85)';
+    ctx.strokeStyle = 'rgba(251, 146, 60, 0.78)';
+    ctx.fillStyle = 'rgba(234, 88, 12, 0.16)';
     ctx.lineWidth = 2;
-    ctx.fillRect(fx0, 0, 52, H);
-    ctx.strokeRect(fx0, 0, 52, H);
-    ctx.fillRect(fx1 - 52, 0, 52, H);
-    ctx.strokeRect(fx1 - 52, 0, 52, H);
-    ctx.fillRect(fx0 + 52, 340, 498 - 104, 48);
-    ctx.strokeRect(fx0 + 52, 340, 498 - 104, 48);
-    ctx.fillStyle = '#fed7aa';
-    ctx.font = 'bold 14px system-ui';
-    ctx.fillText('v3.8 枠（隠れる）', fx0 + 60, 368);
+    ctx.fillRect(fx0, 0, 52, H); ctx.strokeRect(fx0, 0, 52, H);
+    ctx.fillRect(fx1 - 52, 0, 52, H); ctx.strokeRect(fx1 - 52, 0, 52, H);
+    ctx.fillRect(fx0 + 52, 340, 498 - 104, 48); ctx.strokeRect(fx0 + 52, 340, 498 - 104, 48);
     ctx.restore();
   }
   if (document.getElementById('chkBlock').checked) {
     const bw = 270, bx = (W - bw) / 2, by = H * 0.56;
     ctx.save();
-    ctx.fillStyle = 'rgba(100, 116, 139, 0.52)';
-    ctx.strokeStyle = 'rgba(203, 213, 225, 0.9)';
-    ctx.setLineDash([7, 5]);
-    ctx.lineWidth = 2.5;
-    roundRect(bx, by, bw, H - by, 14);
-    ctx.fill();
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = 'bold 15px system-ui';
-    ctx.textAlign = 'center';
-    ctx.fillText('後ろの2つ穴ブロック（死角）', W / 2, by + 34);
+    ctx.fillStyle = 'rgba(100, 116, 139, 0.28)';
+    ctx.strokeStyle = 'rgba(203, 213, 225, 0.7)';
+    ctx.setLineDash([6, 5]);
+    ctx.lineWidth = 2;
+    ctx.strokeRect(bx, by, bw, H - by);
+    ctx.fillRect(bx, by, bw, H - by);
     ctx.restore();
   }
 }
 
 function drawFrame(now) {
   const t = (now - t0) / 1000;
-  // Pure OLED black for maximum Note 10+ AMOLED power saving!
-  ctx.fillStyle = '#000000';
+  ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, W, H);
 
-  const bright = state === 'sleep' ? '#94a3b8' : '#ffffff';
-  ctx.strokeStyle = bright;
-  ctx.fillStyle = bright;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-
-  const blinkPhase = t % 3.6;
-  const blink = (blinkPhase > 3.36) ? Math.sin(((blinkPhase - 3.36) / 0.24) * Math.PI) : 0;
+  const bp = t % 3.6;
+  const blink = bp > 3.36 ? Math.sin(((bp - 3.36) / 0.24) * Math.PI) : 0;
 
   let dx = 0, dy = 0;
-  if (state === 'idle') { dx = Math.sin(t * 0.9) * 10; dy = Math.sin(t * 1.4) * 4; }
-  else if (state === 'drive') { dy = Math.abs(Math.sin(t * 5.2)) * -7; }
-  else if (state === 'left') { dx = -24; }
-  else if (state === 'right') { dx = 24; }
-  else if (state === 'stop') { dx = Math.sin(t * 48) * 6; dy = Math.cos(t * 40) * 4; }
-  else if (state === 'reverse') { dx = Math.sin(t * 4.5) * 12; dy = 6; }
-  else if (state === 'upload') { dy = Math.abs(Math.sin(t * 4.2)) * -10; }
-  else if (state === 'sleep') { dy = Math.sin(t * 1.1) * 5; }
-
-  ctx.save();
-  ctx.translate(dx, dy);
+  if (state === 'idle') { dx = Math.sin(t * 0.9) * 8; dy = Math.sin(t * 1.3) * 3; }
+  else if (state === 'drive') { dy = Math.abs(Math.sin(t * 5.2)) * -6; }
+  else if (state === 'left') { dx = -22; }
+  else if (state === 'right') { dx = 22; }
+  else if (state === 'stop') { dx = Math.sin(t * 48) * 5; dy = Math.cos(t * 40) * 3; }
+  else if (state === 'reverse') { dx = Math.sin(t * 4.5) * 10; dy = 4; }
+  else if (state === 'upload') { dy = Math.abs(Math.sin(t * 4.2)) * -8; }
+  else if (state === 'sleep') { dy = Math.sin(t * 1.1) * 4; }
 
   if (layout === 'window') {
-    // Fits ENTIRELY inside the clear upper opening of v3.8 frame (above 2-hole block!)
-    const cy = H * 0.30;
-    const lw = 11;
-    drawParen(W / 2 - 148, cy, 128, false, lw);
-    drawParen(W / 2 + 148, cy, 128, true, lw);
-    drawEye(W / 2 - 74, cy - 10, 17, state, blink, false, lw);
-    drawEye(W / 2 + 74, cy - 10, 17, state, blink, true, lw);
-    drawMouth(W / 2, cy + 16, 26, state, lw);
-  } else if (layout === 'wing') {
-    // Parentheses on left/right wings, cute face inside upper window!
-    const cy = H * 0.31;
-    const lw = 12;
-    drawParen(122, H * 0.45, 220, false, 14);
-    drawParen(W - 122, H * 0.45, 220, true, 14);
-    drawEye(W / 2 - 80, cy - 10, 18, state, blink, false, lw);
-    drawEye(W / 2 + 80, cy - 10, 18, state, blink, true, lw);
-    drawMouth(W / 2, cy + 18, 28, state, lw);
+    drawSesameFace(W / 2 + dx, H * 0.30 + dy, 88, state, blink);
+  } else if (layout === 'wingEyes') {
+    drawWingEyes(state, blink, t);
   } else {
-    // Wide wing eyes (frame + 2-hole block become the nose!)
-    const lw = 14;
-    drawEye(122, H * 0.44, 30, state, blink, false, lw);
-    drawEye(W - 122, H * 0.44, 30, state, blink, true, lw);
-    drawMouth(W / 2, H * 0.33, 34, state, 12);
-    // Tiny cute cheek dots under eyes
-    ctx.beginPath(); ctx.ellipse(122, H * 0.62, 18, 7, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(W - 122, H * 0.62, 18, 7, 0, 0, Math.PI * 2); ctx.fill();
+    drawSesameFace(W / 2 + dx, H * 0.48 + dy, 138, state, blink);
   }
 
-  // Minimal floating status marks
-  if (state === 'reverse') {
-    ctx.beginPath();
-    ctx.arc(layout === 'window' ? W / 2 + 120 : W - 64, H * 0.16 + (t * 24) % 26, 7, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (state === 'upload') {
-    ctx.font = 'bold 26px ui-monospace, monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText('▲ DRIVE', W / 2, 46);
-  } else if (state === 'sleep') {
-    ctx.font = 'bold 28px ui-monospace, monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText('zZ', layout === 'window' ? W / 2 + 115 : W / 2, 62);
-  }
-  ctx.restore();
+  // Subtle status badge
+  ctx.fillStyle = state === 'sleep' ? '#94a3b8' : '#fff';
+  ctx.font = 'bold 22px ui-monospace, monospace';
+  ctx.textAlign = 'center';
+  if (state === 'upload') ctx.fillText('▲ DRIVE', W / 2, 42);
+  if (state === 'sleep') ctx.fillText('zZ', layout === 'window' ? W / 2 + 125 : W / 2 + 190, 62);
 
   drawOverlays();
   requestAnimationFrame(drawFrame);
@@ -317,21 +277,12 @@ document.querySelectorAll('#layoutBtns .btn').forEach(b => b.onclick = () => {
   layout = b.dataset.layout;
 });
 
-function setState(s) {
-  state = s;
-  document.querySelectorAll('#stateBtns .btn').forEach(x => x.classList.toggle('active', x.dataset.state === s));
-  document.getElementById('stateHint').textContent = '状態：' + STATE_NAMES[s];
-}
-document.querySelectorAll('#stateBtns .btn').forEach(b => b.onclick = () => setState(b.dataset.state));
-
-const order = ['idle','drive','left','right','caution','stop','reverse','upload','sleep'];
+const order = STATES.map(s => s.id);
 document.getElementById('chkAuto').onchange = (e) => {
   if (e.target.checked) {
     let i = order.indexOf(state);
     autoTimer = setInterval(() => { i = (i + 1) % order.length; setState(order[i]); }, 2200);
-  } else {
-    clearInterval(autoTimer);
-  }
+  } else clearInterval(autoTimer);
 };
 
 requestAnimationFrame(drawFrame);
