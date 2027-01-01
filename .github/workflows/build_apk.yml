@@ -69,7 +69,8 @@ jobs:
       - name: Prepare APK artifact
         run: |
           mkdir -p dist
-          TAG="${{ github.ref_name }}"
+          RAW_TAG="${{ github.ref_name }}"
+          TAG="${RAW_TAG//\//-}"
           cp flutter/app/build/app/outputs/flutter-apk/app-release.apk "dist/phone-robot-app-${TAG}.apk"
           cp flutter/app/build/app/outputs/flutter-apk/app-release.apk dist/phone-robot-app.apk
 
